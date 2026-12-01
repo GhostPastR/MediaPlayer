@@ -4,3 +4,6 @@
 [submodule "submodule/ffmpeg"]
 	path = submodule/ffmpeg
 	url = https://github.com/FFmpeg/FFmpeg.git
+[submodule "submodule/miniaudio"]
+	path = submodule/miniaudio
+	url = https://github.com/mackron/miniaudio
