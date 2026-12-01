@@ -46,6 +46,8 @@ add_executable(MediaPlayer
 
     submodule/miniaudio/miniaudio.c
     submodule/rubberband-default/single/RubberBandSingle.cpp
+
+    icon/app.rc
 )
 
 target_compile_options(MediaPlayer PRIVATE
@@ -74,7 +76,6 @@ endif()
 
 target_include_directories(MediaPlayer PRIVATE "${FFMPEG_INC_DIR}")
 target_link_directories(MediaPlayer PRIVATE "${FFMPEG_LIB_DIR}")
-target_link_libraries(MediaPlayer PRIVATE "${FFMPEG_BIN_DIR}")
 target_link_libraries(MediaPlayer PRIVATE
     avformat
     avcodec
@@ -91,30 +92,38 @@ set_target_properties(MediaPlayer PROPERTIES
     WIN32_EXECUTABLE $<IF:$<CONFIG:Debug>,FALSE,TRUE>
 )
 
-#if(WIN32)
-#    get_target_property(_qmake Qt5::qmake IMPORTED_LOCATION)
-#    get_filename_component(_qt_bin "${_qmake}" DIRECTORY)
-#    find_program(WINDEPLOYQT_EXECUTABLE windeployqt HINTS "${_qt_bin}")
-#    message(STATUS "windeployqt: ${WINDEPLOYQT_EXECUTABLE}")
-
-#    set(DEPLOY_DIR "${CMAKE_BINARY_DIR}/deploy")
-
-#    if(WINDEPLOYQT_EXECUTABLE)
-#        add_custom_command(TARGET MediaPlayer POST_BUILD
-#            COMMAND ${CMAKE_COMMAND} -E make_directory "${DEPLOY_DIR}"
-#            COMMAND "${WINDEPLOYQT_EXECUTABLE}" --dir "${DEPLOY_DIR}" "$<TARGET_FILE:MediaPlayer>"
-#            COMMENT "windeployqt -> ${DEPLOY_DIR}"
-#            VERBATIM
-#        )
-#    endif()
-
-#    if(EXISTS "${FFMPEG_ROOT}/bin")
-#        add_custom_command(TARGET MediaPlayer POST_BUILD
-#            COMMAND ${CMAKE_COMMAND} -E copy_directory
-#                "${FFMPEG_ROOT}/bin" "${DEPLOY_DIR}"
-#            COMMENT "FFmpeg DLLs -> ${DEPLOY_DIR}"
-#        )
-#    endif()
-#endif()
-
 add_compile_definitions(__STDC_CONSTANT_MACROS)
+
+
+
+# Дистрибутив собираем только в Release
+if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
+    set(DIST_DIR "${CMAKE_BINARY_DIR}/MediaPlayer")
+
+    set_target_properties(MediaPlayer PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${DIST_DIR}"
+    )
+
+    # 1. Копируем FFmpeg DLL рядом с exe
+    add_custom_command(TARGET MediaPlayer POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${FFMPEG_BIN_DIR}" "$<TARGET_FILE_DIR:MediaPlayer>"
+        COMMENT "Копирование FFmpeg DLL"
+    )
+
+    # 2. Qt-библиотеки и плагины: через windeployqt
+    find_program(WINDEPLOYQT_EXE windeployqt
+        HINTS "C:/Qt/Qt5.14.2/mingw73_64/bin"
+    )
+    if(WINDEPLOYQT_EXE)
+        add_custom_command(TARGET MediaPlayer POST_BUILD
+            COMMAND "${WINDEPLOYQT_EXE}" --no-translations
+                --no-angle --no-opengl-sw
+                --compiler-runtime
+                "$<TARGET_FILE:MediaPlayer>"
+            COMMENT "windeployqt: копирование Qt DLL"
+        )
+    else()
+        message(WARNING "windeployqt не найден — Qt DLL нужно скопировать вручную")
+    endif()
+endif()

@@ -29,6 +29,10 @@ private slots:
     void on_cbSpeedVideo_currentIndexChanged(int index);
     void on_audioVolume_sliderMoved(int position);
 
+    void on_pbBack_clicked();
+
+    void on_pbNext_clicked();
+
 private:
     Ui::Widget *ui;
 

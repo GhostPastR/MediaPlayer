@@ -13,6 +13,9 @@
 
 constexpr int timeIntervalMSec = 100;
 constexpr int maxAudioVolume = 100;
+constexpr int stepTime = 10;
+
+
 const QString mediaFile = QObject::tr("Медиафайлы (*.mp4 *.avi *.mkv *.mov *.wmv *.flv *.mp3 *.wav *.flac *.aac *.ogg *.m4a);;"
                              "Видео (*.mp4 *.avi *.mkv *.mov *.wmv *.flv);;"
                              "Аудио (*.mp3 *.wav *.flac *.aac *.ogg *.m4a);;"
@@ -146,7 +149,7 @@ bool Widget::openVideo()
     connect(decoder_, &DecoderWorker::error, this, [](const QString &msg) {
         qDebug() << "Ошибка декодера:" << msg;
     });
-    connect(decoder_, &DecoderWorker::positionChanged, this, &Widget::onPositionChanged);
+//    connect(decoder_, &DecoderWorker::positionChanged, this, &Widget::onPositionChanged);
     connect(this, &Widget::seekRequested, decoder_, &DecoderWorker::seek, Qt::DirectConnection);
 
     decoder_->setSpeed(speedVideo_, -1);
@@ -189,5 +192,23 @@ void Widget::on_audioVolume_sliderMoved(int position)
     if(decoder_){
         auto volume = static_cast<float>(position) / ui->audioVolume->maximum();
         decoder_->setVolume(volume);
+    }
+}
+
+void Widget::on_pbBack_clicked()
+{
+    double time = valueSlider(ui->sliderTime->value()) - stepTime;
+    auto newTime = time < 0 ? 0 : time;
+    if(decoder_){
+        decoder_->seek(newTime);
+    }
+}
+
+void Widget::on_pbNext_clicked()
+{
+    double time = valueSlider(ui->sliderTime->value()) + stepTime;
+    auto newTime = time > durationVideo_ ? durationVideo_ : time;
+    if(decoder_){
+        decoder_->seek(newTime);
     }
 }

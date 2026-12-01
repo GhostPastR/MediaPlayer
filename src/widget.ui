@@ -34,7 +34,7 @@
      <item>
       <widget class="QPushButton" name="pushButton">
        <property name="text">
-        <string>PushButton</string>
+        <string>Открыть</string>
        </property>
       </widget>
      </item>
@@ -128,7 +128,7 @@
          </spacer>
         </item>
         <item>
-         <widget class="QPushButton" name="pushButton_3">
+         <widget class="QPushButton" name="pbBack">
           <property name="text">
            <string>&lt;&lt;</string>
           </property>
@@ -142,7 +142,7 @@
          </widget>
         </item>
         <item>
-         <widget class="QPushButton" name="pushButton_4">
+         <widget class="QPushButton" name="pbNext">
           <property name="text">
            <string>&gt;&gt;</string>
           </property>
