@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(Playrer LANGUAGES C CXX)
+project(MediaPlayer LANGUAGES C CXX)
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_AUTOUIC ON)
@@ -16,7 +16,7 @@ endif()
 
 find_package(Qt5 COMPONENTS Widgets Multimedia REQUIRED)
 
-add_executable(Playrer
+add_executable(MediaPlayer
     src/main.cpp
     src/widget.cpp
     src/widget.h
@@ -48,20 +48,34 @@ add_executable(Playrer
     submodule/rubberband-default/single/RubberBandSingle.cpp
 )
 
-target_compile_options(Playrer PRIVATE
+target_compile_options(MediaPlayer PRIVATE
     $<$<CONFIG:Release>:-O2>
     $<$<CONFIG:Debug>:-O0;-g>
 )
 
-target_link_libraries(Playrer PRIVATE Qt5::Widgets Qt5::Multimedia)
-target_include_directories(Playrer PRIVATE
+target_link_libraries(MediaPlayer PRIVATE Qt5::Widgets Qt5::Multimedia)
+target_include_directories(MediaPlayer PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/submodule/miniaudio)
 
-set(FFMPEG_ROOT "C:/ffmpeg")
-target_include_directories(Playrer PRIVATE "${FFMPEG_ROOT}/include")
-target_link_directories(Playrer PRIVATE "${FFMPEG_ROOT}/lib/x86_64")
-target_link_libraries(Playrer PRIVATE
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(FFMPEG_ARCH_DIR "x64")
+    set(FFMPEG_LIB_DIR  "${CMAKE_CURRENT_SOURCE_DIR}/libs/ffmpeg/x64/lib")
+    set(FFMPEG_INC_DIR  "${CMAKE_CURRENT_SOURCE_DIR}/libs/ffmpeg/x64/include")
+    set(FFMPEG_BIN_DIR  "${CMAKE_CURRENT_SOURCE_DIR}/libs/ffmpeg/x64/bin")
+elseif(CMAKE_SIZEOF_VOID_P EQUAL 4)
+    set(FFMPEG_ARCH_DIR "x86")
+    set(FFMPEG_LIB_DIR  "${CMAKE_CURRENT_SOURCE_DIR}/libs/ffmpeg/x86/lib")
+    set(FFMPEG_INC_DIR  "${CMAKE_CURRENT_SOURCE_DIR}/libs/ffmpeg/x86/include")
+    set(FFMPEG_BIN_DIR  "${CMAKE_CURRENT_SOURCE_DIR}/libs/ffmpeg/x86/bin")
+else()
+    message(FATAL_ERROR "Неизвестная разрядность цели")
+endif()
+
+target_include_directories(MediaPlayer PRIVATE "${FFMPEG_INC_DIR}")
+target_link_directories(MediaPlayer PRIVATE "${FFMPEG_LIB_DIR}")
+target_link_libraries(MediaPlayer PRIVATE "${FFMPEG_BIN_DIR}")
+target_link_libraries(MediaPlayer PRIVATE
     avformat
     avcodec
     avutil
@@ -71,9 +85,9 @@ target_link_libraries(Playrer PRIVATE
 )
 
 set(RUBBERBAND_ROOT "submodule/rubberband-default")
-target_include_directories(Playrer PRIVATE "${RUBBERBAND_ROOT}/rubberband")
+target_include_directories(MediaPlayer PRIVATE "${RUBBERBAND_ROOT}/rubberband")
 
-set_target_properties(Playrer PROPERTIES
+set_target_properties(MediaPlayer PROPERTIES
     WIN32_EXECUTABLE $<IF:$<CONFIG:Debug>,FALSE,TRUE>
 )
 
@@ -86,16 +100,16 @@ set_target_properties(Playrer PROPERTIES
 #    set(DEPLOY_DIR "${CMAKE_BINARY_DIR}/deploy")
 
 #    if(WINDEPLOYQT_EXECUTABLE)
-#        add_custom_command(TARGET Playrer POST_BUILD
+#        add_custom_command(TARGET MediaPlayer POST_BUILD
 #            COMMAND ${CMAKE_COMMAND} -E make_directory "${DEPLOY_DIR}"
-#            COMMAND "${WINDEPLOYQT_EXECUTABLE}" --dir "${DEPLOY_DIR}" "$<TARGET_FILE:Playrer>"
+#            COMMAND "${WINDEPLOYQT_EXECUTABLE}" --dir "${DEPLOY_DIR}" "$<TARGET_FILE:MediaPlayer>"
 #            COMMENT "windeployqt -> ${DEPLOY_DIR}"
 #            VERBATIM
 #        )
 #    endif()
 
 #    if(EXISTS "${FFMPEG_ROOT}/bin")
-#        add_custom_command(TARGET Playrer POST_BUILD
+#        add_custom_command(TARGET MediaPlayer POST_BUILD
 #            COMMAND ${CMAKE_COMMAND} -E copy_directory
 #                "${FFMPEG_ROOT}/bin" "${DEPLOY_DIR}"
 #            COMMENT "FFmpeg DLLs -> ${DEPLOY_DIR}"

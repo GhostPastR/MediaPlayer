@@ -46,7 +46,7 @@ std::optional<DecoderWorker::InfoVideo> DecoderWorker::open(const QString &fileP
         }
         else if(codecpar->codec_type == AVMEDIA_TYPE_AUDIO){
             info.audioCodec = avcodec_get_name(codecpar->codec_id);
-            info.channel = codecpar->channel_layout;
+            info.channel = codecpar->ch_layout.nb_channels;
             info.sample = codecpar->sample_rate;
         }
     }

@@ -35,14 +35,35 @@ void AudioDevice::readData(const QByteArray &pcm, int actual)
     ma_uint32 framesToWrite = actual / ma_get_bytes_per_frame(ma_format_s16, 2);
     ma_uint32 framesWritten = 0;
     while (framesWritten < framesToWrite) {
+//        void* pMapped;
+//        ma_uint32 frames = framesToWrite - framesWritten;
+//        if (ma_pcm_rb_acquire_write(&rb_, &frames, &pMapped) != MA_SUCCESS || frames == 0) {
+//            // Буфер полон — притормозим, чтобы dataCallback успел прочитать
+//            std::this_thread::yield();
+//            continue;
+//        }
+//        memcpy(pMapped, pcm.constData() + framesWritten * 4, frames * 4);
+//        ma_pcm_rb_commit_write(&rb_, frames);
+//        framesWritten += frames;
+
         void* pMapped;
         ma_uint32 frames = framesToWrite - framesWritten;
         if (ma_pcm_rb_acquire_write(&rb_, &frames, &pMapped) != MA_SUCCESS || frames == 0) {
-            // Буфер полон — притормозим, чтобы dataCallback успел прочитать
             std::this_thread::yield();
             continue;
         }
-        memcpy(pMapped, pcm.constData() + framesWritten * 4, frames * 4);
+
+        // Проверка: не выходим ли за границы pcm
+        size_t offset = framesWritten * 4;
+        size_t bytesToCopy = frames * 4;
+        if (offset + bytesToCopy > static_cast<size_t>(pcm.size())) {
+            qDebug() << "ERROR: memcpy would overflow pcm!"
+                     << "offset:" << offset << "bytesToCopy:" << bytesToCopy
+                     << "pcm.size():" << pcm.size();
+            break;
+        }
+
+        memcpy(pMapped, pcm.constData() + offset, bytesToCopy);
         ma_pcm_rb_commit_write(&rb_, frames);
         framesWritten += frames;
     }

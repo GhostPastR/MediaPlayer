@@ -96,19 +96,21 @@ void AudioDecoder::run()
 
 std::optional<SwrContext *> AudioDecoder::createOutSwrContext()
 {
-    auto swrCtxOut = swr_alloc_set_opts(nullptr,
-                                        AV_CH_LAYOUT_STEREO,
-                                        AV_SAMPLE_FMT_S16,
-                                        context_.codec->sample_rate,
-                                        AV_CH_LAYOUT_STEREO,       // FLTP стерео
-                                        AV_SAMPLE_FMT_FLTP,        // Внимание: planar float
-                                        context_.codec->sample_rate,
-                                        0, nullptr);
-        if (swr_init(swrCtxOut) < 0) {
-            qDebug() << "[AudioDecoder] swr_init(out) failed";
-            return {};
-        }
-        return swrCtxOut;
+    SwrContext *swrCtxOut;
+    AVChannelLayout out_layout = AV_CHANNEL_LAYOUT_STEREO;
+    auto ret = swr_alloc_set_opts2(&swrCtxOut,
+                                    &out_layout,
+                                    AV_SAMPLE_FMT_S16,
+                                    context_.codec->sample_rate,
+                                    &out_layout,       // FLTP стерео
+                                    AV_SAMPLE_FMT_FLTP,        // Внимание: planar float
+                                    context_.codec->sample_rate,
+                                    0, nullptr);
+    if (ret < 0) {
+        qDebug() << "[AudioDecoder] swr_init(out) failed";
+        return {};
+    }
+    return swrCtxOut;
 }
 
 std::optional<CodecFormat> AudioDecoder::createContext(int audioIndex)
@@ -129,7 +131,7 @@ std::optional<CodecFormat> AudioDecoder::createContext(int audioIndex)
         context_ = {codec, stream};
         CodecFormat codecFormat;
         codecFormat.rate = codec->sample_rate;
-        codecFormat.channels = codec->channel_layout;
+        codecFormat.channels = codec->ch_layout.nb_channels;
         codecFormat.sample_size = 16;
         return codecFormat;
     }
@@ -138,24 +140,54 @@ std::optional<CodecFormat> AudioDecoder::createContext(int audioIndex)
 
 void AudioDecoder::decoder()
 {
+    qDebug() << "FFmpeg version:" << av_version_info();
+
     // 1) Входной SwrContext: декодер -> FLTP (planar float, 2 канала)
-    SwrContext* swrCtxIn = swr_alloc_set_opts(nullptr,
-        AV_CH_LAYOUT_STEREO, AV_SAMPLE_FMT_FLTP, context_.codec->sample_rate,
-        context_.codec->channel_layout, context_.codec->sample_fmt,
-        context_.codec->sample_rate, 0, nullptr);
+    SwrContext *swrCtxIn{};
+//    AVChannelLayout out_layout = AV_CHANNEL_LAYOUT_STEREO;
+
+    AVChannelLayout out_layout;
+    av_channel_layout_default(&out_layout, 2); // 2 канала = стерео
+    AVChannelLayout in_layout;
+    av_channel_layout_default(&in_layout, context_.codec->ch_layout.nb_channels);
+
+    auto ret = swr_alloc_set_opts2(&swrCtxIn,
+                                   &in_layout,
+                                   AV_SAMPLE_FMT_FLTP,
+                                   context_.codec->sample_rate,
+                                   &context_.codec->ch_layout,
+                                   context_.codec->sample_fmt,
+                                   context_.codec->sample_rate,
+                                   0, nullptr);
+    if (ret < 0 || !swrCtxIn) {
+        qDebug() << "[AudioDecoder] swr_alloc_set_opts2(in) failed";
+        return;
+    }
     if (swr_init(swrCtxIn) < 0) {
         qDebug() << "[AudioDecoder] swr_init(in) failed";
+        swr_free(&swrCtxIn);
         return;
     }
 
     // 2) Выходной SwrContext: FLTP -> S16
-    SwrContext* swrCtxOut = swr_alloc_set_opts(nullptr,
-        AV_CH_LAYOUT_STEREO, AV_SAMPLE_FMT_S16, context_.codec->sample_rate,
-        AV_CH_LAYOUT_STEREO, AV_SAMPLE_FMT_FLTP, context_.codec->sample_rate,
-        0, nullptr);
+    SwrContext *swrCtxOut{};
+    ret = swr_alloc_set_opts2(&swrCtxOut,
+                              &out_layout,
+                              AV_SAMPLE_FMT_S16,
+                              context_.codec->sample_rate,
+                              &out_layout,
+                              AV_SAMPLE_FMT_FLTP,
+                              context_.codec->sample_rate,
+                              0, nullptr);
+    if (ret < 0 || !swrCtxOut) {
+        qDebug() << "[AudioDecoder] swr_alloc_set_opts2(out) failed";
+        swr_free(&swrCtxIn);
+        return;
+    }
     if (swr_init(swrCtxOut) < 0) {
         qDebug() << "[AudioDecoder] swr_init(out) failed";
         swr_free(&swrCtxIn);
+        swr_free(&swrCtxOut);
         return;
     }
 
@@ -207,8 +239,8 @@ void AudioDecoder::decoder()
             av_frame_unref(fltFrame.get());
             fltFrame->format = AV_SAMPLE_FMT_FLTP;
             fltFrame->sample_rate = context_.codec->sample_rate;
-            fltFrame->channels = 2;
-            fltFrame->channel_layout = AV_CH_LAYOUT_STEREO;
+//            fltFrame->channels = 2;
+            fltFrame->ch_layout.nb_channels = AV_CH_LAYOUT_STEREO;
             fltFrame->nb_samples = outSamples;
             av_frame_get_buffer(fltFrame.get(), 0);
 
@@ -230,8 +262,8 @@ void AudioDecoder::decoder()
                 av_frame_unref(filteredFrame.get());
                 filteredFrame->format = AV_SAMPLE_FMT_FLTP;
                 filteredFrame->sample_rate = context_.codec->sample_rate;
-                filteredFrame->channels = 2;
-                filteredFrame->channel_layout = AV_CH_LAYOUT_STEREO;
+//                filteredFrame->channels = 2;
+                filteredFrame->ch_layout.nb_channels = AV_CH_LAYOUT_STEREO;
                 filteredFrame->nb_samples = avail;
                 av_frame_get_buffer(filteredFrame.get(), 0);
                 float* outputData[2] = {
@@ -248,7 +280,16 @@ void AudioDecoder::decoder()
                 int converted = swr_convert(swrCtxOut, &outBuf, outSamples2,
                                             (const uint8_t**)filteredFrame->data,
                                             retrieved);
+                if (converted < 0) {
+                    qDebug() << "[AudioDecoder] swr_convert(out) failed:" << converted;
+                    // пропустить этот блок, не вызывать readData
+                    continue; // или break, в зависимости от логики
+                }
                 int actual = av_samples_get_buffer_size(nullptr, 2, converted, AV_SAMPLE_FMT_S16, 1);
+                if (actual <= 0 || actual > pcm.size()) {
+                    qDebug() << "[AudioDecoder] actual invalid:" << actual << "pcm.size():" << pcm.size();
+                    continue;
+                }
                 audioDevice_->readData(pcm, actual);
                 outputSamplesWritten_ += retrieved;
 
