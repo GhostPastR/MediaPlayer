@@ -105,9 +105,11 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
     )
 
     # 1. Копируем FFmpeg DLL рядом с exe
+    file(GLOB FFMPEG_DLLS "${FFMPEG_BIN_DIR}/*.dll")
+
     add_custom_command(TARGET MediaPlayer POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${FFMPEG_BIN_DIR}" "$<TARGET_FILE_DIR:MediaPlayer>"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${FFMPEG_DLLS} "$<TARGET_FILE_DIR:MediaPlayer>"
         COMMENT "Копирование FFmpeg DLL"
     )
 

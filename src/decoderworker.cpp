@@ -19,10 +19,13 @@ DecoderWorker::~DecoderWorker() {
 
 std::optional<DecoderWorker::InfoVideo> DecoderWorker::open(const QString &filePath)
 {
-    QByteArray pathBytes = filePath.toLocal8Bit();
+    QByteArray pathBytes = filePath.toUtf8();
     int ret = avformat_open_input(&pFormatCtx_, pathBytes.constData(), nullptr, nullptr);
     if (ret < 0) {
-        qDebug() << tr("Не удалось открыть файл");
+        char errbuf[AV_ERROR_MAX_STRING_SIZE];
+        av_strerror(ret, errbuf, sizeof(errbuf));
+        qDebug() << "avformat_open_input error:" << ret << errbuf;
+        qDebug() << tr("Не удалось открыть файл:") << filePath;
         return {};
     }
     // Получаем информацию о потоках
