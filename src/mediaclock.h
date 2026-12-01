@@ -10,6 +10,7 @@ public:
     MediaClock();
 
     void setAudioTime(double sec);
+    void setSpeed(double speed);
 
     void setAudioEnded(bool ended);
     bool isAudioEnded() const;
@@ -21,6 +22,7 @@ public:
 
 private:
     std::atomic<double> audioTime_{};
+    std::atomic<double> speed_{1.0};
     std::atomic<bool> audioEnded_{};
 
     std::chrono::steady_clock::time_point endTime_{};

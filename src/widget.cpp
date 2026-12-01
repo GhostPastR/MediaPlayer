@@ -21,6 +21,7 @@ const QString mediaFile = QObject::tr("Медиафайлы (*.mp4 *.avi *.mkv *
                              "Аудио (*.mp3 *.wav *.flac *.aac *.ogg *.m4a);;"
                              "Все файлы (*.*)");
 const QString textTitle = QObject::tr("Открыть медиафайл");
+const QString title = QObject::tr("Media Player");
 
 QString timeConvert(int seconds){
     return QString("%1:%2.%3")
@@ -34,6 +35,7 @@ Widget::Widget(QWidget *parent)
     , ui(new Ui::Widget)
 {
     ui->setupUi(this);
+    setWindowTitle(title);
 
     QVBoxLayout *layout = new QVBoxLayout;
     videoWidget_ = new VideoWidget();

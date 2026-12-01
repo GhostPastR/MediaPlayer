@@ -139,6 +139,9 @@ void DecoderWorker::setSpeed(double speed, double seconds)
     if(audioDecoder_){
         audioDecoder_->setSpeed(speed);
     }
+    if(mediaClock_){
+        mediaClock_->setSpeed(speed);
+    }
     if(seconds > 0){
         seekTarget_ = seconds;
         seekRequested_ = true;
@@ -251,9 +254,9 @@ void DecoderWorker::start()
 
         int ret = av_read_frame(pFormatCtx_, packet);
         if (ret < 0) {
-            char errbuf[AV_ERROR_MAX_STRING_SIZE];
-            av_strerror(ret, errbuf, sizeof(errbuf));
-            qDebug() << "av_read_frame error:" << ret << errbuf;
+//            char errbuf[AV_ERROR_MAX_STRING_SIZE];
+//            av_strerror(ret, errbuf, sizeof(errbuf));
+//            qDebug() << "av_read_frame error:" << ret << errbuf;
 
             // Конец файла — маркеры конца
             videoQueue_->push(nullptr);
