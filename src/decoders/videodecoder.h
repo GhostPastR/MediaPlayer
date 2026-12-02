@@ -6,8 +6,8 @@
 #include <QThread>
 
 #include "pausedecoder.h"
-#include "mediastruct.h"
-#include "safequeue.h"
+#include "struct/mediastruct.h"
+#include "struct/safequeue.h"
 
 class SwsContext;
 class AVFrame;
@@ -23,19 +23,17 @@ class VideoDecoder : public QThread, public PauseStopDecoder
     Q_OBJECT
 
 public:
-    VideoDecoder(AVFormatContext *formatContext, int videoIndex,
-                 std::shared_ptr<PacketQueue> queue,
+    VideoDecoder(AVFormatContext *formatContext, std::shared_ptr<PacketQueue> queue,
                  std::shared_ptr<MediaClock> mediaClock, std::shared_ptr<Barrier> barrier,
                  QObject *parent = nullptr);
     ~VideoDecoder();
 
+    bool createContext(int videoIdx);
+
     void stop();
     void seekFlush(double targetSec);
 
-
     void pause();
-//    void stop();
-//    void seekFlush();
     void resume();
 
     void setSpeed(double speed);
@@ -48,7 +46,6 @@ protected:
 
 private:
     AVFormatContext *formatContext_{};
-    int videoIndex_{-1};
     std::shared_ptr<PacketQueue> queue_;
     Context context_;
     std::atomic<bool> flushRequested_{};
@@ -59,7 +56,6 @@ private:
     std::atomic<bool> speedChanged_{};
     std::thread thread_;
 
-    bool createContext(int videoIdx);
     bool createSwsContext(SwsContextPtr &contextPtr, const Frame& frame);
     void decoder();
     void frameProcessing(std::shared_ptr<MediaQueue> queue);

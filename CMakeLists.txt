@@ -17,32 +17,38 @@ endif()
 find_package(Qt5 COMPONENTS Widgets Multimedia REQUIRED)
 
 add_executable(MediaPlayer
-    src/main.cpp
+    src/struct/mediastruct.h
+    src/struct/mediaclock.h
+    src/struct/mediaclock.cpp
+    src/struct/safequeue.h
+    src/struct/barrier.h
+    src/struct/barrier.cpp
+
+    src/decoders/decoderworker.cpp
+    src/decoders/decoderworker.h
+    src/decoders/videodecoder.cpp
+    src/decoders/videodecoder.h
+    src/decoders/pausedecoder.cpp
+    src/decoders/pausedecoder.h
+    src/decoders/audiodecoder.h
+    src/decoders/audiodecoder.cpp
+    src/decoders/managerdecoder.cpp
+    src/decoders/managerdecoder.h
+    src/decoders/device/audiodevice.cpp
+    src/decoders/device/audiodevice.h
+    src/decoders/device/rubberbandprocessor.cpp
+    src/decoders/device/rubberbandprocessor.h
+
+    src/gui/videowidget.cpp
+    src/gui/videowidget.h
+    src/gui/seekslider.cpp
+    src/gui/seekslider.h
+
     src/widget.cpp
     src/widget.h
-    src/videowidget.cpp
-    src/videowidget.h
-    src/decoderworker.cpp
-    src/decoderworker.h
-    src/seekslider.cpp
-    src/seekslider.h
-    src/videodecoder.cpp
-    src/videodecoder.h
-    src/pausedecoder.cpp
-    src/pausedecoder.h
-    src/audiodecoder.h
-    src/audiodecoder.cpp
-    src/mediastruct.h
-    src/audiodevice.cpp
-    src/audiodevice.h
-    src/mediaclock.h
-    src/mediaclock.cpp
-    src/rubberbandprocessor.cpp
-    src/rubberbandprocessor.h
-    src/barrier.h
-    src/barrier.cpp
-    src/safequeue.h
     src/widget.ui
+
+    src/main.cpp
 
     submodule/miniaudio/miniaudio.c
     submodule/rubberband-default/single/RubberBandSingle.cpp

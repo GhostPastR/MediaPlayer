@@ -250,7 +250,7 @@
   <customwidget>
    <class>SeekSlider</class>
    <extends>QSlider</extends>
-   <header location="global">seekslider.h</header>
+   <header location="global">gui/seekslider.h</header>
   </customwidget>
  </customwidgets>
  <resources/>

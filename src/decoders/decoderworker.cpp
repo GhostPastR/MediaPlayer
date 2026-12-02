@@ -1,0 +1,206 @@
+#include "decoderworker.h"
+#include <QDebug>
+
+#include "managerdecoder.h"
+
+#include "videodecoder.h"
+
+DecoderWorker::DecoderWorker(QObject *parent) : QObject(parent)
+{
+}
+
+DecoderWorker::~DecoderWorker()
+{
+    stop();
+}
+
+std::optional<DecoderWorker::InfoVideo> DecoderWorker::open(const QString &filePath)
+{
+    QByteArray pathBytes = filePath.toUtf8();
+    int ret = avformat_open_input(&pFormatCtx_, pathBytes.constData(), nullptr, nullptr);
+    if (ret < 0) {
+        char errbuf[AV_ERROR_MAX_STRING_SIZE];
+        av_strerror(ret, errbuf, sizeof(errbuf));
+        qDebug() << "avformat_open_input error:" << ret << errbuf;
+        qDebug() << tr("Не удалось открыть файл:") << filePath;
+        return {};
+    }
+    // Получаем информацию о потоках
+    if (avformat_find_stream_info(pFormatCtx_, nullptr) < 0) {
+        emit error("Не удалось получить информацию о потоках");
+        finish();
+        return {};
+    }
+    DecoderWorker::InfoVideo info;
+    info.format = pFormatCtx_->iformat->name;
+    info.duration_sec = pFormatCtx_->duration / AV_TIME_BASE;
+    info.count_stream = pFormatCtx_->nb_streams;
+
+    for (unsigned int i = 0; i < pFormatCtx_->nb_streams; i++) {
+        AVStream *stream = pFormatCtx_->streams[i];
+        AVCodecParameters *codecpar = stream->codecpar;
+        if(codecpar->codec_type == AVMEDIA_TYPE_VIDEO){
+            info.videoCodec = avcodec_get_name(codecpar->codec_id);
+            info.width = codecpar->width;
+            info.height = codecpar->height;
+        }
+        else if(codecpar->codec_type == AVMEDIA_TYPE_AUDIO){
+            info.audioCodec = avcodec_get_name(codecpar->codec_id);
+            info.channel = codecpar->ch_layout.nb_channels;
+            info.sample = codecpar->sample_rate;
+        }
+    }
+    return info;
+}
+
+std::shared_ptr<QImage> DecoderWorker::extractCoverArt()
+{
+    if(!pFormatCtx_){
+        return {};
+    }
+
+    QImage coverImage;
+    for (unsigned int i = 0; i < pFormatCtx_->nb_streams; ++i) {
+        AVStream *stream = pFormatCtx_->streams[i];
+        // Ищем поток с флагом "прикреплённое изображение"
+        if (stream->disposition & AV_DISPOSITION_ATTACHED_PIC) {
+            // stream->attached_pic содержит сжатые данные (JPEG/PNG)
+            const AVPacket &pkt = stream->attached_pic;
+            if (pkt.size > 0) {
+                // Создаём QByteArray из сырых данных и загружаем в QImage
+                QByteArray imageData(reinterpret_cast<const char*>(pkt.data), pkt.size);
+                coverImage = QImage::fromData(imageData);
+            }
+            break; // Нашли первую обложку, выходим
+        }
+    }
+    return std::make_shared<QImage>(std::move(coverImage));
+}
+
+std::optional<CodecFormat> DecoderWorker::createDecoders()
+{
+    const auto videoIndex = av_find_best_stream(pFormatCtx_, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+    const auto audioIndex = av_find_best_stream(pFormatCtx_, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
+
+    managerDecoder_ = std::make_unique<ManagerDecoder>(videoIndex, audioIndex);
+    const auto info = managerDecoder_->createDecoders(pFormatCtx_);
+    if(managerDecoder_->getVideoDecoder()){
+        connect(managerDecoder_->getVideoDecoder(), &VideoDecoder::frameReady, this,
+                &DecoderWorker::frameReady, Qt::DirectConnection);
+    }
+    return info;
+}
+
+int DecoderWorker::getSecond() const
+{
+    return managerDecoder_->getTimeSec();
+}
+
+void DecoderWorker::pause()
+{
+    paused_ = true;
+    qDebug() << "DecoderWorker - Pause";
+    managerDecoder_->pause();
+}
+
+void DecoderWorker::resume()
+{
+    paused_ = false;
+    managerDecoder_->resume();
+}
+
+void DecoderWorker::close()
+{
+    managerDecoder_->close();
+    if(pFormatCtx_){
+        avformat_close_input(&pFormatCtx_);
+    }
+}
+
+float DecoderWorker::volume() const
+{
+    return managerDecoder_->volumeAudio();
+}
+
+void DecoderWorker::setVolume(float volume)
+{
+    managerDecoder_->setVolumeAudio(volume);
+}
+
+void DecoderWorker::setSpeed(double speed, double seconds)
+{
+    qDebug() << "[DecoderWorker::setSpeed]" << speed;
+    managerDecoder_->setSpeed(speed);
+    if(seconds > 0){
+        seekTarget_ = seconds;
+        seekRequested_ = true;
+    }
+}
+
+void DecoderWorker::stop()
+{
+    stopPlayback();
+    managerDecoder_->stop();
+    if(pFormatCtx_){
+        avformat_close_input(&pFormatCtx_);
+    }
+}
+
+void DecoderWorker::seek(double seconds)
+{
+    seekTarget_ = seconds;
+    seekRequested_ = true;
+}
+
+void DecoderWorker::finish()
+{
+    emit finished();
+    close();
+}
+
+void DecoderWorker::start()
+{
+    stopRequested_ = false;
+    if(!managerDecoder_->start()){
+        return;
+    }
+
+    AVPacket *packet = av_packet_alloc();
+    while (!stopRequested_) {
+        if (seekRequested_.exchange(false)) {
+            managerDecoder_->barrierWait();
+
+            double targetSec = seekTarget_.load();
+            managerDecoder_->seekFlush(targetSec);
+            // Перематываем все потоки к целевой позиции
+            int64_t targetUs = static_cast<int64_t>(targetSec * AV_TIME_BASE);
+            int ret = av_seek_frame(pFormatCtx_, -1, targetUs, AVSEEK_FLAG_BACKWARD);
+            if (ret < 0) {
+                qDebug() << "av_seek_frame failed:" << ret;
+            }
+            managerDecoder_->clearQueue();
+
+            if(paused_){
+                managerDecoder_->resume();
+            }
+            managerDecoder_->barrierRelease();
+            continue;
+        }
+
+        int ret = av_read_frame(pFormatCtx_, packet);
+        if (ret < 0) {
+//            char errbuf[AV_ERROR_MAX_STRING_SIZE];
+//            av_strerror(ret, errbuf, sizeof(errbuf));
+//            qDebug() << "av_read_frame error:" << ret << errbuf;
+            // Конец файла — маркеры конца
+            managerDecoder_->addBackPacket();
+            continue;
+        }
+
+        managerDecoder_->addPacket(packet->stream_index, packet);
+        packet = av_packet_alloc();
+    }
+
+    av_packet_free(&packet);
+    qDebug() << "[DecoderWorker] завершён";
+}

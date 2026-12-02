@@ -6,16 +6,9 @@
 #include <QString>
 
 #include "pausedecoder.h"
-#include "mediastruct.h"
-#include "safequeue.h"
+#include "struct/mediastruct.h"
 
-class VideoDecoder;
-class AudioDecoder;
-class AudioClock;
-class MediaClock;
-class Barrier;
-
-using PacketQueue = SafeQueue<AVPacket*>;
+class ManagerDecoder;
 
 class DecoderWorker : public QObject, public PauseStopDecoder
 {
@@ -41,6 +34,7 @@ public:
     ~DecoderWorker();
 
     std::optional<InfoVideo> open(const QString &filePath);
+    std::shared_ptr<QImage> extractCoverArt();
     std::optional<CodecFormat> createDecoders();
     int getSecond() const;
 
@@ -66,21 +60,11 @@ signals:
     void positionChanged(int seconds);
 
 private:
-    int videoIndex_{-1};
-    int audioIndex_{-1};
-
     AVFormatContext *pFormatCtx_{};
-    std::shared_ptr<PacketQueue> videoQueue_;
-    VideoDecoder* videoDecoder_{};
-
-    std::shared_ptr<PacketQueue> audioQueue_;
-    AudioDecoder* audioDecoder_{};
+    std::unique_ptr<ManagerDecoder> managerDecoder_;
 
     std::atomic<bool> seekRequested_{};
     std::atomic<double> seekTarget_{};
-
-    std::shared_ptr<MediaClock> mediaClock_;
-    std::shared_ptr<Barrier> barrier_;
 
     void finish();
 };

@@ -5,8 +5,8 @@
 #include <QThread>
 
 #include "pausedecoder.h"
-#include "mediastruct.h"
-#include "safequeue.h"
+#include "struct/mediastruct.h"
+#include "struct/safequeue.h"
 
 class SwrContext;
 class AVFormatContext;

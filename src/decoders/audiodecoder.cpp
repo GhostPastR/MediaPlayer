@@ -1,9 +1,9 @@
 #include "audiodecoder.h"
 
-#include "audiodevice.h"
-#include "mediaclock.h"
-#include "rubberbandprocessor.h"
-#include "barrier.h"
+#include "struct/mediaclock.h"
+#include "struct/barrier.h"
+#include "device/audiodevice.h"
+#include "device/rubberbandprocessor.h"
 
 #include <QDebug>
 

@@ -1,8 +1,15 @@
 #ifndef MEDIASTRUCT_H
 #define MEDIASTRUCT_H
 
+#include <memory>
 #include <QImage>
 #include <QByteArray>
+
+extern "C" {
+#include <libavformat/avformat.h>
+#include <libswscale/swscale.h>
+}
+
 
 class AVCodecContext;
 class AVStream;
@@ -27,12 +34,6 @@ struct VideoItem
 };
 
 
-#include <memory>
-
-extern "C" {
-#include <libavformat/avformat.h>
-#include <libswscale/swscale.h>
-}
 
 class Frame {
 public:

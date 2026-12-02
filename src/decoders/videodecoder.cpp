@@ -1,18 +1,17 @@
 #include "videodecoder.h"
 
-#include "mediaclock.h"
-#include "barrier.h"
+#include "struct/mediaclock.h"
+#include "struct/barrier.h"
 
 #include <QDebug>
 
-VideoDecoder::VideoDecoder(AVFormatContext *formatContext, int videoIndex,
+VideoDecoder::VideoDecoder(AVFormatContext *formatContext,
                            std::shared_ptr<PacketQueue> queue,
                            std::shared_ptr<MediaClock> mediaClock,
                            std::shared_ptr<Barrier> barrier, QObject *parent) : QThread(parent)
 {
     formatContext_ = formatContext;
     queue_ = queue;
-    videoIndex_ = videoIndex;
     mediaClock_ = mediaClock;
     barrier_ = barrier;
 }
@@ -68,11 +67,6 @@ void VideoDecoder::run()
 
 void VideoDecoder::decoder()
 {
-    if(!createContext(videoIndex_)){
-        qDebug() << "Error 1";
-        return;
-    }
-
     AVRational timeBase = context_.stream->time_base;
 
     Frame frame;

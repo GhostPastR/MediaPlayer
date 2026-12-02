@@ -46,6 +46,5 @@ private:
 
     bool openVideo();
     void closeVideo();
-    int valueSlider(int value);
 };
 #endif // WIDGET_H
