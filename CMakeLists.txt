@@ -44,6 +44,9 @@ add_executable(MediaPlayer
     src/gui/seekslider.cpp
     src/gui/seekslider.h
 
+    src/formplaylist.cpp
+    src/formplaylist.h
+    src/formplaylist.ui
     src/widget.cpp
     src/widget.h
     src/widget.ui

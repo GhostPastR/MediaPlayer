@@ -6,8 +6,8 @@
 #include <QStandardPaths>
 #include <QTimer>
 
-#include "decoders/decoderworker.h"
 #include "gui/videowidget.h"
+#include "formplaylist.h"
 
 #include <QDebug>
 
@@ -30,7 +30,7 @@ QString timeConvert(int seconds){
             .arg(seconds % 60, 2, 10, QChar('0'));
 }
 
-Widget::Widget(QWidget *parent)
+Widget::Widget(const QStringList &listFile, QWidget *parent)
     : QWidget(parent)
     , ui(new Ui::Widget)
 {
@@ -42,7 +42,16 @@ Widget::Widget(QWidget *parent)
     layout->addWidget(videoWidget_);
     ui->wVideo->setLayout(layout);
 
+    formPlayList_ = new FormPlayList(listFile);
+    connect(formPlayList_, &FormPlayList::openFile, this, [this](const QString& file) {
+        file_ = file;
+        if(start()){
+            decodeThread_->start();
+        }
+    });
+
     connect(ui->sliderTime, &SeekSlider::clickedAt, this, [this](int value) {
+        isRewind_ = true;
         emit seekRequested(value);
     });
 }
@@ -53,12 +62,88 @@ Widget::~Widget()
     delete ui;
 }
 
+bool Widget::start()
+{
+    closeVideo();
+
+    decodeThread_ = new QThread(this);
+    decoder_ = DecoderWorkerPtr(new DecoderWorker());
+
+    auto info = decoder_->open(file_);
+    if(!info.has_value()){
+        qDebug() << "Error openVideo";
+        return false;
+    }
+    auto art = decoder_->extractCoverArt();
+    videoWidget_->setFrame(art);
+    if(!videoWidget_){
+        qDebug() << "Error cover art";
+    }
+    auto codec = decoder_->createDecoders();
+    decoder_->moveToThread(decodeThread_);
+
+    if(!codec.has_value()){
+        qDebug() << "Error createDecoders";
+        return false;
+    }
+    durationVideo_ = info->duration_sec;
+    ui->lbDuration->setText(timeConvert(durationVideo_));
+    qDebug() << "Format = " << QString::fromStdString(info->format);
+    qDebug() << "Duration = " << info->duration_sec;
+    qDebug() << "Count = " << info->count_stream;
+
+    ui->sliderTime->setMaximum(durationVideo_);
+
+    // Соединяем сигналы
+    connect(decodeThread_, &QThread::started, decoder_.get(), [this]() {
+        decoder_->start(); // путь к файлу
+    });
+    connect(decoder_.get(), &DecoderWorker::frameReady, videoWidget_,
+            &VideoWidget::setFrame, Qt::DirectConnection);
+    connect(decoder_.get(), &DecoderWorker::finished, decodeThread_, &QThread::quit);
+    connect(decoder_.get(), &DecoderWorker::error, this, [](const QString &msg) {
+        qDebug() << "Ошибка декодера:" << msg;
+    });
+    connect(this, &Widget::seekRequested, decoder_.get(), &DecoderWorker::seek, Qt::DirectConnection);
+
+    decoder_->setSpeed(speedVideo_, -1);
+
+    qDebug() << "Audio volume " << decoder_->volume();
+    ui->audioVolume->setValue(maxAudioVolume);
+
+    if(!timer_){
+        timer_ = std::make_unique<QTimer>();
+        timer_->setInterval(timeIntervalMSec);
+        connect(timer_.get(), &QTimer::timeout, this, [this]() {
+            if(!isPaused_ && decoder_){
+                const auto sec = decoder_->getSecond();
+                if(sec > durationVideo_){
+                    if(!formPlayList_->nextItem()){
+                        closeVideo();
+                    }
+                }
+                const auto sliderTime = ui->sliderTime->value();
+                if(isRewind_){
+                    if((sliderTime < (sec + 1)) && (sliderTime > (sec - 1))){
+                        isRewind_ = false;
+                        onPositionChanged(sec);
+                    }
+                }
+                else{
+                    onPositionChanged(sec);
+                }
+
+            }
+        });
+        timer_->start();
+    }
+    isPaused_ = false;
+    return true;
+}
+
 void Widget::on_pushButton_clicked()
 {
     if(openVideo()){
-        isPaused_ = false;
-
-        // Запускаем поток
         decodeThread_->start();
     }
 }
@@ -130,6 +215,11 @@ void Widget::on_pbNext_clicked()
     ui->sliderTime->setValue(time);
 }
 
+void Widget::on_pbListFile_clicked()
+{
+    formPlayList_->show();
+}
+
 bool Widget::openVideo()
 {
     QString fileName = QFileDialog::getOpenFileName(this, textTitle,
@@ -138,82 +228,29 @@ bool Widget::openVideo()
         qDebug() << "Файл не выбран";
         return false;
     }
-    closeVideo();
-
-    decodeThread_ = new QThread(this);
-    decoder_ = new DecoderWorker();
-
-//    const QString fileName = "C:/1.avi";
-//    const QString fileName = "C:/5.avi";
-//    const QString fileName = "C:/3.mp3";
-    auto info = decoder_->open(fileName);
-    if(!info.has_value()){
-        qDebug() << "Error openVideo";
-        return false;
-    }
-    auto art = decoder_->extractCoverArt();
-    videoWidget_->setFrame(art);
-    if(!videoWidget_){
-        qDebug() << "Error cover art";
-    }
-    auto codec = decoder_->createDecoders();
-    decoder_->moveToThread(decodeThread_);
-
-    if(!codec.has_value()){
-        qDebug() << "Error createDecoders";
-        return false;
-    }
-    durationVideo_ = info->duration_sec;
-    ui->lbDuration->setText(timeConvert(durationVideo_));
-    qDebug() << "Format = " << QString::fromStdString(info->format);
-    qDebug() << "Duration = " << info->duration_sec;
-    qDebug() << "Count = " << info->count_stream;
-
-    ui->sliderTime->setMaximum(durationVideo_);
-
-    // Соединяем сигналы
-    connect(decodeThread_, &QThread::started, decoder_, [this]() {
-        decoder_->start(); // путь к файлу
-    });
-    connect(decoder_, &DecoderWorker::frameReady, videoWidget_,
-            &VideoWidget::setFrame, Qt::DirectConnection);
-    connect(decoder_, &DecoderWorker::finished, decodeThread_, &QThread::quit);
-    connect(decoder_, &DecoderWorker::error, this, [](const QString &msg) {
-        qDebug() << "Ошибка декодера:" << msg;
-    });
-    connect(this, &Widget::seekRequested, decoder_, &DecoderWorker::seek, Qt::DirectConnection);
-
-    decoder_->setSpeed(speedVideo_, -1);
-
-    qDebug() << "Audio volume " << decoder_->volume();
-    ui->audioVolume->setValue(maxAudioVolume);
-
-    QTimer *timer = new QTimer(this);
-    timer->setInterval(timeIntervalMSec);
-    connect(timer, &QTimer::timeout, this, [this]() {
-        if(!isPaused_ && decoder_){
-            const auto sec = decoder_->getSecond();
-            const auto sliderTime = ui->sliderTime->value();
-            qDebug() << sec << sliderTime;
-            if((sliderTime < sec + 2) && (sliderTime > sec - 2)){
-                onPositionChanged(decoder_->getSecond());
-            }
-        }
-    });
-    timer->start();
-    return true;
+    file_ = fileName;
+    formPlayList_->copyPlayList({file_});
+    return start();
 }
 
 void Widget::closeVideo()
 {
-    if (decoder_) {
-        decoder_->stop();  // просим декодер завершить работу
-    }
+    decoder_.reset();
+
     if (decodeThread_) {
         decodeThread_->quit();
-        decodeThread_->wait();  // ЖДЁМ завершения потока
+        decodeThread_->wait();
     }
-    // Поток умер, decoder_ больше не в своём потоке. Удаляем безопасно.
-    delete decoder_;
     delete decodeThread_;
+    decodeThread_ = nullptr;
+
+    timer_.reset();
 }
+
+void Widget::closeEvent(QCloseEvent *event) {
+    if (formPlayList_) {
+        formPlayList_->close();
+    }
+    QWidget::closeEvent(event);
+}
+
