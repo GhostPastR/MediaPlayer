@@ -70,6 +70,7 @@ void VideoDecoder::decoder()
     AVRational timeBase = context_.stream->time_base;
 
     Frame frame;
+    Frame hwFrame;
     SwsContextPtr swsContext;
 
     auto mediaQueue = std::make_shared<MediaQueue>(50);
@@ -96,34 +97,72 @@ void VideoDecoder::decoder()
         av_packet_free(&packet.value());
 
         while ((avcodec_receive_frame(context_.codec, frame.get()) == 0) && !stopRequested_) {
-            createSwsContext(swsContext, frame);
-
-            if (frame.get()->flags & AV_FRAME_FLAG_CORRUPT) {
-                av_frame_unref(frame.get());
-                continue;
+            AVFrame* srcFrame = frame.get();
+            if (frame->format == AV_PIX_FMT_D3D11) {
+                if (av_hwframe_transfer_data(hwFrame.get(), frame.get(), 0) < 0) {
+                    av_frame_unref(frame.get());
+                    continue;
+                }
+                hwFrame->pts = frame->pts;
+                srcFrame = hwFrame.get();
             }
 
-            if (frame->pts == AV_NOPTS_VALUE) {
-                av_frame_unref(frame.get());
-                continue; // пропускаем кадр без pts
-            }
-            auto time = frame->pts * av_q2d(timeBase);
+            createSwsContext(swsContext, srcFrame);
+
+            if (srcFrame->flags & AV_FRAME_FLAG_CORRUPT) { av_frame_unref(frame.get()); continue; }
+            if (srcFrame->pts == AV_NOPTS_VALUE)         { av_frame_unref(frame.get()); continue; }
+
+            auto time = srcFrame->pts * av_q2d(timeBase);
             if (time < seekTargetSec_) {
+                av_frame_unref(frame.get());
                 continue;
             }
 
-            auto image = QImage(frame->width, frame->height, QImage::Format_RGB32);
-            uint8_t *destData[4] = { image.bits(), nullptr, nullptr, nullptr };
-            int destLinesize[4] = { (int)image.bytesPerLine(), 0, 0, 0 };
+            auto image = QImage(srcFrame->width, srcFrame->height, QImage::Format_RGB32);
+            uint8_t* destData[4] = { image.bits(), nullptr, nullptr, nullptr };
+            int destLinesize[4]  = { (int)image.bytesPerLine(), 0, 0, 0 };
 
-            sws_scale(swsContext.get(), frame->data, frame->linesize, 0,
-                      frame->height, destData, destLinesize);
+            sws_scale(swsContext.get(), srcFrame->data, srcFrame->linesize, 0,
+                      srcFrame->height, destData, destLinesize);
 
             VideoItem item;
             item.pts = time;
             item.image = std::move(image);
             mediaQueue->push(std::move(item));
+
+            av_frame_unref(hwFrame.get());
             av_frame_unref(frame.get());
+
+
+
+//            createSwsContext(swsContext, frame);
+
+//            if (frame.get()->flags & AV_FRAME_FLAG_CORRUPT) {
+//                av_frame_unref(frame.get());
+//                continue;
+//            }
+
+//            if (frame->pts == AV_NOPTS_VALUE) {
+//                av_frame_unref(frame.get());
+//                continue; // пропускаем кадр без pts
+//            }
+//            auto time = frame->pts * av_q2d(timeBase);
+//            if (time < seekTargetSec_) {
+//                continue;
+//            }
+
+//            auto image = QImage(frame->width, frame->height, QImage::Format_RGB32);
+//            uint8_t *destData[4] = { image.bits(), nullptr, nullptr, nullptr };
+//            int destLinesize[4] = { (int)image.bytesPerLine(), 0, 0, 0 };
+
+//            sws_scale(swsContext.get(), frame->data, frame->linesize, 0,
+//                      frame->height, destData, destLinesize);
+
+//            VideoItem item;
+//            item.pts = time;
+//            item.image = std::move(image);
+//            mediaQueue->push(std::move(item));
+//            av_frame_unref(frame.get());
         }
     }
     qDebug() << "[VideoDecoder] завершён";
@@ -186,6 +225,24 @@ bool VideoDecoder::createContext(int videoIdx)
 
         avcodec_parameters_to_context(codec, stream->codecpar);
         codec->flags |= AV_CODEC_FLAG_OUTPUT_CORRUPT;
+
+        AVBufferRef* hwCtx = nullptr;
+        if (av_hwdevice_ctx_create(&hwCtx, AV_HWDEVICE_TYPE_D3D11VA, nullptr, nullptr, 0) >= 0) {
+            codec->hw_device_ctx = av_buffer_ref(hwCtx);
+            codec->get_format = [](AVCodecContext*, const enum AVPixelFormat* fmts) {
+                for (auto* p = fmts; *p != AV_PIX_FMT_NONE; ++p){
+                    if (*p == AV_PIX_FMT_D3D11){
+                        return AV_PIX_FMT_D3D11;
+                    }
+                }
+                return fmts[0];
+            };
+            av_buffer_unref(&hwCtx);
+        } else {
+            // D3D11 недоступен — работаем софт-декодом, как раньше
+            hwCtx = nullptr;
+        }
+
         if (avcodec_open2(codec, decoder, nullptr) < 0) {
             avcodec_free_context(&codec);
             return false;
@@ -196,7 +253,7 @@ bool VideoDecoder::createContext(int videoIdx)
     return false;
 }
 
-bool VideoDecoder::createSwsContext(SwsContextPtr &contextPtr, const Frame& frame)
+bool VideoDecoder::createSwsContext(SwsContextPtr &contextPtr, AVFrame* frame)
 {
     static int lastW = -1, lastH = -1, lastFmt = -1;
 
@@ -205,7 +262,7 @@ bool VideoDecoder::createSwsContext(SwsContextPtr &contextPtr, const Frame& fram
             (AVPixelFormat)frame->format, frame->width, frame->height,
             AV_PIX_FMT_RGB32, SWS_POINT | SWS_ACCURATE_RND, nullptr, nullptr, nullptr);
         if (!ptr) {
-            av_frame_unref(frame.get());
+            av_frame_unref(frame);
             return false;
         }
         contextPtr.reset(ptr);

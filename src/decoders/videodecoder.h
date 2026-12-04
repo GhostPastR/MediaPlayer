@@ -56,7 +56,7 @@ private:
     std::atomic<bool> speedChanged_{};
     std::thread thread_;
 
-    bool createSwsContext(SwsContextPtr &contextPtr, const Frame& frame);
+    bool createSwsContext(SwsContextPtr &contextPtr, AVFrame *frame);
     void decoder();
     void frameProcessing(std::shared_ptr<MediaQueue> queue);
 };
