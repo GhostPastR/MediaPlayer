@@ -54,6 +54,8 @@ Widget::Widget(const QStringList &listFile, QWidget *parent)
         isRewind_ = true;
         emit seekRequested(value);
     });
+
+    qApp->installEventFilter(this);
 }
 
 Widget::~Widget()
@@ -108,7 +110,6 @@ bool Widget::start()
 
     decoder_->setSpeed(speedVideo_, -1);
 
-    qDebug() << "Audio volume " << decoder_->volume();
     ui->audioVolume->setValue(maxAudioVolume);
 
     if(!timer_){
@@ -140,6 +141,54 @@ bool Widget::start()
     isPaused_ = false;
     return true;
 }
+
+bool Widget::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::KeyPress) {
+        auto *keyEvent = static_cast<QKeyEvent*>(event);
+        if(watched != qApp->focusWidget()){
+            return false;
+        }
+
+        if ((keyEvent->key() == Qt::Key_Space) && !keyEvent->isAutoRepeat()) {
+            on_pbPlay_clicked();
+            return true;
+        }
+        if(keyEvent->key() == Qt::Key_Left){
+            on_pbBack_clicked();
+            return true;
+        }
+        if(keyEvent->key() == Qt::Key_Right){
+            on_pbNext_clicked();
+            return true;
+        }
+        if(keyEvent->key() == Qt::Key_Up){
+            const auto value = std::min(ui->audioVolume->value() + 10,
+                                        ui->audioVolume->maximum());
+            ui->audioVolume->setValue(value);
+            on_audioVolume_sliderMoved(value);
+            return true;
+        }
+        if(keyEvent->key() == Qt::Key_Down){
+            const auto value = std::max(ui->audioVolume->value() - 10,
+                                        ui->audioVolume->minimum());
+            ui->audioVolume->setValue(value);
+            on_audioVolume_sliderMoved(value);
+            return true;
+        }
+        if((keyEvent->key() == Qt::Key_F1) && !keyEvent->isAutoRepeat()){
+            on_pushButton_clicked();
+            return true;
+        }
+
+        if((keyEvent->key() == Qt::Key_F2) && !keyEvent->isAutoRepeat()){
+            formPlayList_->addPlayList();
+            return true;
+        }
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
 
 void Widget::on_pushButton_clicked()
 {
@@ -254,3 +303,12 @@ void Widget::closeEvent(QCloseEvent *event) {
     QWidget::closeEvent(event);
 }
 
+void Widget::on_pbNextItem_clicked()
+{
+    formPlayList_->nextItem();
+}
+
+void Widget::on_pbBackItem_clicked()
+{
+    formPlayList_->priorItem();
+}

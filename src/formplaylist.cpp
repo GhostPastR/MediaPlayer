@@ -32,7 +32,13 @@ void FormPlayList::priorItem()
         indexPlay_ = 0;
     }
     else{
-        ui->playListWidget->setCurrentRow(indexPlay_);
+        if(indexPlay_ > -1){
+            ui->playListWidget->setCurrentRow(indexPlay_);
+            emit openFile(playList_[indexPlay_]);
+        }
+        else{
+            qDebug() << "Error back item!";
+        }
     }
 }
 
@@ -82,6 +88,17 @@ void FormPlayList::copyPlayList(const QStringList &playList)
     ui->playListWidget->addItems(playList_);
     indexPlay_ = 0;
     ui->playListWidget->setCurrentRow(0);
+}
+
+void FormPlayList::addPlayList()
+{
+    const auto isEmpty = playList_.empty();
+    on_pbAdd_clicked();
+    if(isEmpty && !playList_.empty()){
+        indexPlay_ = 0;
+        emit openFile(playList_.front());
+        ui->playListWidget->setCurrentRow(0);
+    }
 }
 
 void FormPlayList::addPlayList(const QStringList &playList)

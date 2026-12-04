@@ -21,6 +21,7 @@ public:
     bool nextItem();
 
     void copyPlayList(const QStringList &playList);
+    void addPlayList();
 
 signals:
     void openFile(const QString &file);

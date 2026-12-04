@@ -135,6 +135,13 @@
          </spacer>
         </item>
         <item>
+         <widget class="QPushButton" name="pbBackItem">
+          <property name="text">
+           <string>&lt;</string>
+          </property>
+         </widget>
+        </item>
+        <item>
          <widget class="QPushButton" name="pbBack">
           <property name="text">
            <string>&lt;&lt;</string>
@@ -152,6 +159,13 @@
          <widget class="QPushButton" name="pbNext">
           <property name="text">
            <string>&gt;&gt;</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="pbNextItem">
+          <property name="text">
+           <string>&gt;</string>
           </property>
          </widget>
         </item>

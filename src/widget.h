@@ -39,6 +39,9 @@ public:
 signals:
     void seekRequested(double seconds);
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private slots:
     void on_pushButton_clicked();
     void on_pbPlay_clicked();
@@ -49,6 +52,8 @@ private slots:
     void on_pbBack_clicked();
     void on_pbNext_clicked();
     void on_pbListFile_clicked();
+    void on_pbNextItem_clicked();
+    void on_pbBackItem_clicked();
 
 private:
     Ui::Widget *ui;
