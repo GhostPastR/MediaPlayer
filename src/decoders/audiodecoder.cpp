@@ -152,7 +152,7 @@ void AudioDecoder::decoder()
     av_channel_layout_default(&in_layout, context_.codec->ch_layout.nb_channels);
 
     auto ret = swr_alloc_set_opts2(&swrCtxIn,
-                                   &in_layout,
+                                   &out_layout,
                                    AV_SAMPLE_FMT_FLTP,
                                    context_.codec->sample_rate,
                                    &context_.codec->ch_layout,
@@ -239,13 +239,19 @@ void AudioDecoder::decoder()
             av_frame_unref(fltFrame.get());
             fltFrame->format = AV_SAMPLE_FMT_FLTP;
             fltFrame->sample_rate = context_.codec->sample_rate;
-//            fltFrame->channels = 2;
-            fltFrame->ch_layout.nb_channels = AV_CH_LAYOUT_STEREO;
+            fltFrame->ch_layout = AV_CHANNEL_LAYOUT_STEREO;
             fltFrame->nb_samples = outSamples;
             av_frame_get_buffer(fltFrame.get(), 0);
 
-            swr_convert(swrCtxIn, fltFrame->data, outSamples,
-                        (const uint8_t**)frame->data, frame->nb_samples);
+            int converted = swr_convert(swrCtxIn, fltFrame->data, outSamples,
+                                        (const uint8_t**)frame->extended_data, frame->nb_samples);
+            if (converted < 0) {
+                char errbuf[AV_ERROR_MAX_STRING_SIZE];
+                av_strerror(converted, errbuf, sizeof(errbuf));
+                qDebug() << "swr_convert failed:" << errbuf;
+                continue;
+            }
+
             if (frame->pts * av_q2d(timeBase) < seekTargetSec_) {
                 continue;
             }
@@ -262,8 +268,7 @@ void AudioDecoder::decoder()
                 av_frame_unref(filteredFrame.get());
                 filteredFrame->format = AV_SAMPLE_FMT_FLTP;
                 filteredFrame->sample_rate = context_.codec->sample_rate;
-//                filteredFrame->channels = 2;
-                filteredFrame->ch_layout.nb_channels = AV_CH_LAYOUT_STEREO;
+                filteredFrame->ch_layout = AV_CHANNEL_LAYOUT_STEREO;
                 filteredFrame->nb_samples = avail;
                 av_frame_get_buffer(filteredFrame.get(), 0);
                 float* outputData[2] = {
