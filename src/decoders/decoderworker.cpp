@@ -140,7 +140,9 @@ void DecoderWorker::setSpeed(double speed, double seconds)
 void DecoderWorker::stop()
 {
     stopPlayback();
-    managerDecoder_->stop();
+    if(managerDecoder_){
+        managerDecoder_->stop();
+    }
     if(pFormatCtx_){
         avformat_close_input(&pFormatCtx_);
     }

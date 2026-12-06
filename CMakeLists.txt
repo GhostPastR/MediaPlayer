@@ -43,6 +43,8 @@ add_executable(MediaPlayer
     src/gui/videowidget.h
     src/gui/seekslider.cpp
     src/gui/seekslider.h
+    src/gui/videoglwidget.cpp
+    src/gui/videoglwidget.h
 
     src/formplaylist.cpp
     src/formplaylist.h

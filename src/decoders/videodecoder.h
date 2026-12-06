@@ -9,9 +9,6 @@
 #include "struct/mediastruct.h"
 #include "struct/safequeue.h"
 
-class SwsContext;
-class AVFrame;
-class AVFormatContext;
 class Barrier;
 class MediaClock;
 

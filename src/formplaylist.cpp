@@ -18,7 +18,6 @@ FormPlayList::FormPlayList(const QStringList &playList, QWidget *parent) :
 {
     ui->setupUi(this);
     copyPlayList(playList);
-    ui->playListWidget->setCurrentRow(0);
 }
 
 FormPlayList::~FormPlayList()

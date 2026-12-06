@@ -45,10 +45,11 @@ Widget::Widget(const QStringList &listFile, QWidget *parent)
     formPlayList_ = new FormPlayList(listFile);
     connect(formPlayList_, &FormPlayList::openFile, this, [this](const QString& file) {
         file_ = file;
-        if(start()){
-            decodeThread_->start();
-        }
+        start();
     });
+    if(!listFile.empty()){
+        file_ = listFile.front();
+    }
 
     connect(ui->sliderTime, &SeekSlider::clickedAt, this, [this](int value) {
         isRewind_ = true;
@@ -64,17 +65,21 @@ Widget::~Widget()
     delete ui;
 }
 
-bool Widget::start()
+void Widget::start()
 {
     closeVideo();
+    if(file_.isEmpty()){
+        qDebug() << "Error path empty!";
+        return;
+    }
 
     decodeThread_ = new QThread(this);
     decoder_ = DecoderWorkerPtr(new DecoderWorker());
 
     auto info = decoder_->open(file_);
     if(!info.has_value()){
-        qDebug() << "Error openVideo";
-        return false;
+        qDebug() << "Error openVideo!";
+        return;
     }
     auto art = decoder_->extractCoverArt();
     videoWidget_->setFrame(art);
@@ -85,8 +90,8 @@ bool Widget::start()
     decoder_->moveToThread(decodeThread_);
 
     if(!codec.has_value()){
-        qDebug() << "Error createDecoders";
-        return false;
+        qDebug() << "Error createDecoders!";
+        return;
     }
     durationVideo_ = info->duration_sec;
     ui->lbDuration->setText(timeConvert(durationVideo_));
@@ -139,7 +144,7 @@ bool Widget::start()
         timer_->start();
     }
     isPaused_ = false;
-    return true;
+    decodeThread_->start();
 }
 
 bool Widget::eventFilter(QObject *watched, QEvent *event)
@@ -192,9 +197,7 @@ bool Widget::eventFilter(QObject *watched, QEvent *event)
 
 void Widget::on_pushButton_clicked()
 {
-    if(openVideo()){
-        decodeThread_->start();
-    }
+    openVideo();
 }
 
 void Widget::on_pbPlay_clicked()
@@ -269,17 +272,17 @@ void Widget::on_pbListFile_clicked()
     formPlayList_->show();
 }
 
-bool Widget::openVideo()
+void Widget::openVideo()
 {
     QString fileName = QFileDialog::getOpenFileName(this, textTitle,
         QStandardPaths::writableLocation(QStandardPaths::MoviesLocation), mediaFile);
     if(fileName.isEmpty()){
         qDebug() << "Файл не выбран";
-        return false;
+        return;
     }
     file_ = fileName;
     formPlayList_->copyPlayList({file_});
-    return start();
+    start();
 }
 
 void Widget::closeVideo()

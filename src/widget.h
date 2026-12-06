@@ -34,7 +34,7 @@ public:
     Widget(const QStringList &listFile = {}, QWidget *parent = nullptr);
     ~Widget();
 
-    bool start();
+    void start();
 
 signals:
     void seekRequested(double seconds);
@@ -71,7 +71,7 @@ private:
     VideoWidget *videoWidget_{};
     QPointer<FormPlayList> formPlayList_;
 
-    bool openVideo();
+    void openVideo();
     void closeVideo();
     void closeEvent(QCloseEvent *event);
 };

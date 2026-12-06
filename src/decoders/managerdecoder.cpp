@@ -8,7 +8,7 @@
 #include <QDebug>
 
 constexpr std::size_t countThread = 3;
-constexpr int countPacket = 50;
+constexpr int countPacket = 10;
 
 ManagerDecoder::ManagerDecoder(int videoIndex, int audioIndex)
     : videoIndex_(videoIndex), audioIndex_(audioIndex)
