@@ -57,6 +57,7 @@ compile_commands.json
 *.log
 *.bak
 *.swp
+*.autosave
 
 # User-specific files
 *.user

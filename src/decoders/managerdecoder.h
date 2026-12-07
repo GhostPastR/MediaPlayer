@@ -10,6 +10,7 @@ class VideoDecoder;
 class AudioDecoder;
 class MediaClock;
 class Barrier;
+class VideoGLWidget;
 
 using PacketQueue = SafeQueue<AVPacket*>;
 
@@ -25,7 +26,8 @@ public:
     int getVideoIndex() const;
     int getAudioIndex() const;
 
-    std::optional<CodecFormat> createDecoders(AVFormatContext *formatContext);
+    std::optional<CodecFormat> createDecoders(AVFormatContext *formatContext,
+                                              VideoGLWidget *videoWidget);
 
     bool start();
     void stop();

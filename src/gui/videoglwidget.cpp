@@ -23,13 +23,16 @@ VideoGLWidget::~VideoGLWidget()
 void VideoGLWidget::submitFrame(const AVFrame* frame)
 {
     QMutexLocker l(&mtx_);
+    const int hs[3] = { frame->height, (frame->height + 1) / 2, (frame->height + 1) / 2 };
     for (int i = 0; i < 3; ++i) {
-        plane_[i].assign(frame->data[i],
-                         frame->data[i] + frame->linesize[i] * (i == 0 ? frame->height : frame->height / 2));
+        const size_t need = size_t(frame->linesize[i]) * hs[i];
+        if (plane_[i].size() < need){
+            plane_[i].resize(need); // рост только при смене размера
+        }
+        memcpy(plane_[i].data(), frame->data[i], need);
         linesize_[i] = frame->linesize[i];
     }
-    width_ = frame->width;
-    height_ = frame->height;
+    width_ = frame->width; height_ = frame->height;
     QMetaObject::invokeMethod(this, "repaintQueued", Qt::QueuedConnection);
 }
 
@@ -41,6 +44,10 @@ void VideoGLWidget::repaintQueued()
 void VideoGLWidget::initializeGL()
 {
     initializeOpenGLFunctions();
+
+    qDebug() << "GL renderer:" << (const char*)glGetString(GL_RENDERER)
+                 << "| version:" << (const char*)glGetString(GL_VERSION);
+
     prog_.addShaderFromSourceCode(QOpenGLShader::Vertex, R"(
         attribute vec2 aPos;
         varying vec2 vUV;
@@ -79,17 +86,24 @@ void VideoGLWidget::paintGL()
         return;
     }
     QMutexLocker l(&mtx_);
-    int hs[3] = { height_, height_ / 2, height_ / 2 };
+
+    const int w[3] = { width_,  (width_ + 1) / 2, (width_ + 1) / 2 };
+    const int h[3] = { height_, (height_ + 1) / 2, (height_ + 1) / 2 };
+
     for (int i = 0; i < 3; ++i) {
         glBindTexture(GL_TEXTURE_2D, tex_[i]);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE, width_ >> (i ? 1 : 0), hs[i], 0,
-                     GL_LUMINANCE, GL_UNSIGNED_BYTE, nullptr);
-        // копируем построчно (в буфере может быть padding из linesize)
-        for (int r = 0; r < hs[i]; ++r){
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, r, width_ >> (i ? 1 : 0), 1,
-                            GL_LUMINANCE, GL_UNSIGNED_BYTE, plane_[i].data() + r * linesize_[i]);
+        // аллокация — только если размер изменился (первый кадр или resize видео)
+        if (texW_[i] != w[i] || texH_[i] != h[i]) {
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE, w[i], h[i], 0,
+                         GL_LUMINANCE, GL_UNSIGNED_BYTE, nullptr);
+            texW_[i] = w[i]; texH_[i] = h[i];
         }
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, linesize_[i]);  // шаг строки в байтах
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w[i], h[i],
+                        GL_LUMINANCE, GL_UNSIGNED_BYTE, plane_[i].data());
     }
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+
     prog_.bind();
     prog_.setUniformValue("texY", 0);
     prog_.setUniformValue("texU", 1);

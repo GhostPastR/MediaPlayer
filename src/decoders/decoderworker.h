@@ -9,6 +9,7 @@
 #include "struct/mediastruct.h"
 
 class ManagerDecoder;
+class VideoGLWidget;
 
 class DecoderWorker : public QObject, public PauseStopDecoder
 {
@@ -35,7 +36,7 @@ public:
 
     std::optional<InfoVideo> open(const QString &filePath);
     std::shared_ptr<QImage> extractCoverArt();
-    std::optional<CodecFormat> createDecoders();
+    std::optional<CodecFormat> createDecoders(VideoGLWidget *videoWidget);
     int getSecond() const;
 
     void pause();

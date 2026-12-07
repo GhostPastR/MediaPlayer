@@ -77,13 +77,13 @@ std::shared_ptr<QImage> DecoderWorker::extractCoverArt()
     return std::make_shared<QImage>(std::move(coverImage));
 }
 
-std::optional<CodecFormat> DecoderWorker::createDecoders()
+std::optional<CodecFormat> DecoderWorker::createDecoders(VideoGLWidget *videoWidget)
 {
     const auto videoIndex = av_find_best_stream(pFormatCtx_, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
     const auto audioIndex = av_find_best_stream(pFormatCtx_, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
 
     managerDecoder_ = std::make_unique<ManagerDecoder>(videoIndex, audioIndex);
-    const auto info = managerDecoder_->createDecoders(pFormatCtx_);
+    const auto info = managerDecoder_->createDecoders(pFormatCtx_, videoWidget);
     if(managerDecoder_->getVideoDecoder()){
         connect(managerDecoder_->getVideoDecoder(), &VideoDecoder::frameReady, this,
                 &DecoderWorker::frameReady, Qt::DirectConnection);

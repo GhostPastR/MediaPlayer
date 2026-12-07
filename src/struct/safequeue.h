@@ -39,10 +39,10 @@ public:
         if (queue_.empty()) {
             return std::nullopt;
         }
-        auto item = queue_.front();
+        auto item = std::move(queue_.front());
         queue_.pop();
         notFull_.notify_one();
-        return item;
+        return std::move(item);
     }
 
     void abort(){

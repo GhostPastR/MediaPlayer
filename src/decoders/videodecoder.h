@@ -11,6 +11,7 @@
 
 class Barrier;
 class MediaClock;
+class VideoGLWidget;
 
 using MediaQueue = SafeQueue<VideoItem>;
 using PacketQueue = SafeQueue<AVPacket*>;
@@ -20,9 +21,9 @@ class VideoDecoder : public QThread, public PauseStopDecoder
     Q_OBJECT
 
 public:
-    VideoDecoder(AVFormatContext *formatContext, std::shared_ptr<PacketQueue> queue,
-                 std::shared_ptr<MediaClock> mediaClock, std::shared_ptr<Barrier> barrier,
-                 QObject *parent = nullptr);
+    VideoDecoder(AVFormatContext *formatContext, VideoGLWidget *videoWidget,
+                 std::shared_ptr<PacketQueue> queue, std::shared_ptr<MediaClock> mediaClock,
+                 std::shared_ptr<Barrier> barrier, QObject *parent = nullptr);
     ~VideoDecoder();
 
     bool createContext(int videoIdx);
@@ -43,6 +44,7 @@ protected:
 
 private:
     AVFormatContext *formatContext_{};
+    VideoGLWidget *videoWidget_{};
     std::shared_ptr<PacketQueue> queue_;
     Context context_;
     std::atomic<bool> flushRequested_{};

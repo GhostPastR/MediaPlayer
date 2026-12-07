@@ -2,17 +2,19 @@
 
 #include "struct/mediaclock.h"
 #include "struct/barrier.h"
+#include "gui/videoglwidget.h"
 
 #include <QDebug>
 
 constexpr int countPacket = 10;
 
-VideoDecoder::VideoDecoder(AVFormatContext *formatContext,
+VideoDecoder::VideoDecoder(AVFormatContext *formatContext, VideoGLWidget *videoWidget,
                            std::shared_ptr<PacketQueue> queue,
                            std::shared_ptr<MediaClock> mediaClock,
                            std::shared_ptr<Barrier> barrier, QObject *parent) : QThread(parent)
 {
     formatContext_ = formatContext;
+    videoWidget_ = videoWidget;
     queue_ = queue;
     mediaClock_ = mediaClock;
     barrier_ = barrier;
@@ -96,11 +98,12 @@ void VideoDecoder::decoder()
         }
 
         avcodec_send_packet(context_.codec, packet.value());
-        av_packet_free(&packet.value());
+        AVPacket* p = packet.value();
+        av_packet_free(&p);
 
         while ((avcodec_receive_frame(context_.codec, frame.get()) == 0) && !stopRequested_) {
             AVFrame* srcFrame = frame.get();
-            if (frame->format == AV_PIX_FMT_D3D11) {
+            if (frame->hw_frames_ctx) {
                 if (av_hwframe_transfer_data(hwFrame.get(), frame.get(), 0) < 0) {
                     av_frame_unref(frame.get());
                     continue;
@@ -126,16 +129,31 @@ void VideoDecoder::decoder()
                 continue;
             }
 
-            auto image = QImage(srcFrame->width, srcFrame->height, QImage::Format_RGB32);
-            uint8_t* destData[4] = { image.bits(), nullptr, nullptr, nullptr };
-            int destLinesize[4]  = { (int)image.bytesPerLine(), 0, 0, 0 };
+//            auto image = QImage(srcFrame->width, srcFrame->height, QImage::Format_RGB32);
+//            uint8_t* destData[4] = { image.bits(), nullptr, nullptr, nullptr };
+//            int destLinesize[4]  = { (int)image.bytesPerLine(), 0, 0, 0 };
+
+//            sws_scale(swsContext.get(), srcFrame->data, srcFrame->linesize, 0,
+//                      srcFrame->height, destData, destLinesize);
+
+//            VideoItem item;
+//            item.pts = time;
+//            item.image = std::move(image);
+//            mediaQueue->push(std::move(item));
+
+            Frame yuv;
+            yuv->format = AV_PIX_FMT_YUV420P;
+            yuv->width  = srcFrame->width;
+            yuv->height = srcFrame->height;
+            av_frame_get_buffer(yuv.get(), 0);
+            av_frame_make_writable(yuv.get());
 
             sws_scale(swsContext.get(), srcFrame->data, srcFrame->linesize, 0,
-                      srcFrame->height, destData, destLinesize);
+                      srcFrame->height, yuv->data, yuv->linesize);
 
             VideoItem item;
             item.pts = time;
-            item.image = std::move(image);
+            item.framePtr = std::move(yuv);
             mediaQueue->push(std::move(item));
 
             av_frame_unref(hwFrame.get());
@@ -163,7 +181,8 @@ void VideoDecoder::frameProcessing(std::shared_ptr<MediaQueue> queue)
             auto &front = pendingVideo.front();
             double ref = mediaClock_ ? mediaClock_->getReferenceTime() : 0.0;
             if (front.pts <= ref) {
-                emit frameReady(std::make_shared<QImage>(std::move(front.image)));
+                videoWidget_->submitFrame(front.framePtr.get());
+//                emit frameReady(std::make_shared<QImage>(std::move(front.image)));
                 pendingVideo.pop_front();
             } else {
                 break;
@@ -179,7 +198,8 @@ void VideoDecoder::frameProcessing(std::shared_ptr<MediaQueue> queue)
         if (item.value().pts > ref) {
             pendingVideo.push_back(std::move(item.value()));
         } else {
-            emit frameReady(std::make_shared<QImage>(std::move(item.value().image)));
+            videoWidget_->submitFrame(item.value().framePtr.get());
+//            emit frameReady(std::make_shared<QImage>(std::move(item.value().image)));
         }
 
     }
@@ -205,26 +225,17 @@ bool VideoDecoder::createContext(int videoIdx)
         codec->flags |= AV_CODEC_FLAG_OUTPUT_CORRUPT;
 
         AVBufferRef* hwCtx = nullptr;
-        if (av_hwdevice_ctx_create(&hwCtx, AV_HWDEVICE_TYPE_D3D11VA, nullptr, nullptr, 0) >= 0) {
-            codec->hw_device_ctx = av_buffer_ref(hwCtx);
+        if (av_hwdevice_ctx_create(&hwCtx, AV_HWDEVICE_TYPE_DXVA2, nullptr, nullptr, 0) >= 0) {
+            codec->hw_device_ctx = av_buffer_ref(hwCtx); // декодер владеет своей ссылкой
             codec->get_format = [](AVCodecContext*, const enum AVPixelFormat* fmts) {
-                for (auto* p = fmts; *p != AV_PIX_FMT_NONE; ++p){
-                    if (*p == AV_PIX_FMT_D3D11){
-                        return AV_PIX_FMT_D3D11;
-                    }
-                }
+                for (auto* p = fmts; *p != AV_PIX_FMT_NONE; ++p)
+                    if (*p == AV_PIX_FMT_DXVA2_VLD) return AV_PIX_FMT_DXVA2_VLD;
                 return fmts[0];
-
-//                for (auto* p = fmts; *p != AV_PIX_FMT_NONE; ++p)
-//                    qDebug() << "get_format candidate:" << av_get_pix_fmt_name(*p);
-//                for (auto* p = fmts; *p != AV_PIX_FMT_NONE; ++p)
-//                    if (*p == AV_PIX_FMT_D3D11) return AV_PIX_FMT_D3D11;
-//                return fmts[0];
             };
-            av_buffer_unref(&hwCtx);
+            av_buffer_unref(&hwCtx); // ОДИН unref — нашу исходную ссылку отпускаем
         } else {
-            // D3D11 недоступен — работаем софт-декодом, как раньше
-            hwCtx = nullptr;
+            // DXVA2 недоступен (нет в сборке FFmpeg или нет D3D9) — софт-декод
+            qDebug() << "DXVA2 недоступен, работаем софт-декодом";
         }
 
         if (avcodec_open2(codec, decoder, nullptr) < 0) {
@@ -244,7 +255,7 @@ bool VideoDecoder::createSwsContext(SwsContextPtr &contextPtr, AVFrame* frame)
     if (!contextPtr || lastW != frame->width || lastH != frame->height || lastFmt != frame->format) {
         auto ptr = sws_getContext(frame->width, frame->height,
             (AVPixelFormat)frame->format, frame->width, frame->height,
-            AV_PIX_FMT_RGB32, SWS_POINT | SWS_ACCURATE_RND, nullptr, nullptr, nullptr);
+            AV_PIX_FMT_YUV420P, SWS_POINT | SWS_ACCURATE_RND, nullptr, nullptr, nullptr);
         if (!ptr) {
             av_frame_unref(frame);
             return false;

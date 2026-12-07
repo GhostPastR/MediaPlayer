@@ -7,6 +7,7 @@
 #include <QTimer>
 
 #include "gui/videowidget.h"
+#include "gui/videoglwidget.h"
 #include "formplaylist.h"
 
 #include <QDebug>
@@ -38,7 +39,10 @@ Widget::Widget(const QStringList &listFile, QWidget *parent)
     setWindowTitle(title);
 
     QVBoxLayout *layout = new QVBoxLayout;
-    videoWidget_ = new VideoWidget();
+//    videoWidget_ = new VideoWidget();
+//    layout->addWidget(videoWidget_);
+
+    videoWidget_ = new VideoGLWidget();
     layout->addWidget(videoWidget_);
     ui->wVideo->setLayout(layout);
 
@@ -79,18 +83,20 @@ void Widget::start()
     auto info = decoder_->open(file_);
     if(!info.has_value()){
         qDebug() << "Error openVideo!";
+        closeVideo();
         return;
     }
-    auto art = decoder_->extractCoverArt();
-    videoWidget_->setFrame(art);
-    if(!videoWidget_){
-        qDebug() << "Error cover art";
-    }
-    auto codec = decoder_->createDecoders();
+//    auto art = decoder_->extractCoverArt();
+//    videoWidget_->setFrame(art);
+//    if(!videoWidget_){
+//        qDebug() << "Error cover art";
+//    }
+    auto codec = decoder_->createDecoders(videoWidget_);
     decoder_->moveToThread(decodeThread_);
 
     if(!codec.has_value()){
         qDebug() << "Error createDecoders!";
+        closeVideo();
         return;
     }
     durationVideo_ = info->duration_sec;
@@ -105,8 +111,8 @@ void Widget::start()
     connect(decodeThread_, &QThread::started, decoder_.get(), [this]() {
         decoder_->start(); // путь к файлу
     });
-    connect(decoder_.get(), &DecoderWorker::frameReady, videoWidget_,
-            &VideoWidget::setFrame, Qt::DirectConnection);
+//    connect(decoder_.get(), &DecoderWorker::frameReady, videoWidget_,
+//            &VideoWidget::setFrame, Qt::DirectConnection);
     connect(decoder_.get(), &DecoderWorker::finished, decodeThread_, &QThread::quit);
     connect(decoder_.get(), &DecoderWorker::error, this, [](const QString &msg) {
         qDebug() << "Ошибка декодера:" << msg;
@@ -202,15 +208,17 @@ void Widget::on_pushButton_clicked()
 
 void Widget::on_pbPlay_clicked()
 {
-    ui->pbPlay->setText(isPaused_ ? tr("Pause") : tr("Play"));
-    if (isPaused_) {
-        qDebug() << "Resume";
-        decoder_->resume();
-    } else {
-        qDebug() << "Pause";
-        decoder_->pause();
+    if(decoder_){
+        ui->pbPlay->setText(isPaused_ ? tr("Pause") : tr("Play"));
+        if (isPaused_) {
+            qDebug() << "Resume";
+            decoder_->resume();
+        } else {
+            qDebug() << "Pause";
+            decoder_->pause();
+        }
+        isPaused_ = !isPaused_;
     }
-    isPaused_ = !isPaused_;
 }
 
 void Widget::onPositionChanged(int seconds)

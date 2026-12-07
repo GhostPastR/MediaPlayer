@@ -28,6 +28,8 @@ protected:
 private:
     QOpenGLShaderProgram prog_;
     GLuint tex_[3] = {0, 0, 0};
+    int texW_[3] = {0, 0, 0};
+    int texH_[3] = {0, 0, 0};
     QMutex mtx_;
     std::vector<uint8_t> plane_[3];
     int linesize_[3] = {0, 0, 0};

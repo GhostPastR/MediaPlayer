@@ -14,6 +14,7 @@ QT_END_NAMESPACE
 class VideoWidget;
 class DecoderWorker;
 class FormPlayList;
+class VideoGLWidget;
 
 using TimerPtr = std::unique_ptr<QTimer>;
 
@@ -68,7 +69,9 @@ private:
     DecoderWorkerPtr decoder_{};
     TimerPtr timer_{};
 
-    VideoWidget *videoWidget_{};
+//    VideoWidget *videoWidget_{};
+
+    VideoGLWidget *videoWidget_{};
     QPointer<FormPlayList> formPlayList_;
 
     void openVideo();
