@@ -10,7 +10,6 @@ extern "C" {
 #include <libswscale/swscale.h>
 }
 
-
 class AVCodecContext;
 class AVStream;
 
@@ -25,6 +24,21 @@ struct CodecFormat
     int rate{};
     int channels{};
     int sample_size{};
+};
+
+struct InfoVideo
+{
+    std::string format;
+    uint64_t duration_sec{};
+    int count_stream{};
+
+    std::string videoCodec;
+    int width{};
+    int height{};
+
+    std::string audioCodec;
+    uint64_t channels{};
+    int sample_rate{};
 };
 
 
@@ -58,12 +72,9 @@ struct SwsDeleter {
 
 using SwsContextPtr = std::unique_ptr<SwsContext, SwsDeleter>;
 
-
-
 struct VideoItem
 {
     double pts = 0.0;
-    QImage image;
     Frame framePtr;
 };
 

@@ -6,12 +6,6 @@
 
 #include <QDebug>
 
-const QString mediaFile = QObject::tr("Медиафайлы (*.mp4 *.avi *.mkv *.mov *.wmv *.flv *.mp3 *.wav *.flac *.aac *.ogg *.m4a);;"
-                             "Видео (*.mp4 *.avi *.mkv *.mov *.wmv *.flv);;"
-                             "Аудио (*.mp3 *.wav *.flac *.aac *.ogg *.m4a);;"
-                             "Все файлы (*.*)");
-const QString textTitle = QObject::tr("Открыть медиафайл");
-
 FormPlayList::FormPlayList(const QStringList &playList, QWidget *parent) :
     QWidget(parent),
     ui(new Ui::FormPlayList)
@@ -27,40 +21,32 @@ FormPlayList::~FormPlayList()
 
 void FormPlayList::priorItem()
 {
-    if(--indexPlay_ < 0 ){
-        indexPlay_ = 0;
+    if (indexPlay_ <= 0) {
+        return;                          // назад идти некуда
     }
-    else{
-        if(indexPlay_ > -1){
-            ui->playListWidget->setCurrentRow(indexPlay_);
-            emit openFile(playList_[indexPlay_]);
-        }
-        else{
-            qDebug() << "Error back item!";
-        }
-    }
+    --indexPlay_;
+    ui->playListWidget->setCurrentRow(indexPlay_);
+    emit openFile(playList_[indexPlay_]);
 }
 
 bool FormPlayList::nextItem()
 {
-    if(++indexPlay_ == ui->playListWidget->currentRow()){
-        indexPlay_ = ui->playListWidget->currentRow() - 1;
+    if (indexPlay_ + 1 >= playList_.size()) {
+        return false;                    // конец списка
     }
-    else{
-        if(indexPlay_ < playList_.size()){
-            ui->playListWidget->setCurrentRow(indexPlay_);
-            emit openFile(playList_[indexPlay_]);
-            return true;
-        }
-        else{
-            qDebug() << "Error next item!";
-        }
-    }
-    return false;
+    ++indexPlay_;
+    ui->playListWidget->setCurrentRow(indexPlay_);
+    emit openFile(playList_[indexPlay_]);
+    return true;
 }
 
 void FormPlayList::on_pbAdd_clicked()
 {
+    const QString mediaFile = QObject::tr("Медиафайлы (*.mp4 *.avi *.mkv *.mov *.wmv *.flv *.mp3 *.wav *.flac *.aac *.ogg *.m4a);;"
+                                 "Видео (*.mp4 *.avi *.mkv *.mov *.wmv *.flv);;"
+                                 "Аудио (*.mp3 *.wav *.flac *.aac *.ogg *.m4a);;"
+                                 "Все файлы (*.*)");
+    const QString textTitle = QObject::tr("Открыть медиафайл");
     const auto fileNames = QFileDialog::getOpenFileNames(this, textTitle,
         QStandardPaths::writableLocation(QStandardPaths::MoviesLocation), mediaFile);
     if(fileNames.empty()){
@@ -76,6 +62,7 @@ void FormPlayList::on_pbDelete_clicked()
 
 void FormPlayList::on_playListWidget_itemDoubleClicked(QListWidgetItem *item)
 {
+    indexPlay_ = ui->playListWidget->row(item);
     emit openFile(item->text());
     hide();
 }
@@ -109,8 +96,10 @@ void FormPlayList::addPlayList(const QStringList &playList)
 void FormPlayList::remove(int index)
 {
     playList_.removeAt(index);
-    if(index > -1 && index < ui->playListWidget->count()){
-        delete ui->playListWidget->takeItem(index);
+    delete ui->playListWidget->takeItem(index);
+    if (indexPlay_ > index) {
         --indexPlay_;
+    } else if (indexPlay_ >= playList_.size()) {
+        indexPlay_ = playList_.size() - 1;
     }
 }

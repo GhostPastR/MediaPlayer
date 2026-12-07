@@ -14,7 +14,7 @@ DecoderWorker::~DecoderWorker()
     stop();
 }
 
-std::optional<DecoderWorker::InfoVideo> DecoderWorker::open(const QString &filePath)
+std::optional<InfoVideo> DecoderWorker::open(const QString &filePath)
 {
     QByteArray pathBytes = filePath.toUtf8();
     int ret = avformat_open_input(&pFormatCtx_, pathBytes.constData(), nullptr, nullptr);
@@ -31,7 +31,7 @@ std::optional<DecoderWorker::InfoVideo> DecoderWorker::open(const QString &fileP
         finish();
         return {};
     }
-    DecoderWorker::InfoVideo info;
+    InfoVideo info;
     info.format = pFormatCtx_->iformat->name;
     info.duration_sec = pFormatCtx_->duration / AV_TIME_BASE;
     info.count_stream = pFormatCtx_->nb_streams;
@@ -46,8 +46,8 @@ std::optional<DecoderWorker::InfoVideo> DecoderWorker::open(const QString &fileP
         }
         else if(codecpar->codec_type == AVMEDIA_TYPE_AUDIO){
             info.audioCodec = avcodec_get_name(codecpar->codec_id);
-            info.channel = codecpar->ch_layout.nb_channels;
-            info.sample = codecpar->sample_rate;
+            info.channels = codecpar->ch_layout.nb_channels;
+            info.sample_rate = codecpar->sample_rate;
         }
     }
     return info;

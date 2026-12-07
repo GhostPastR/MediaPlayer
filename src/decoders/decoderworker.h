@@ -16,21 +16,6 @@ class DecoderWorker : public QObject, public PauseStopDecoder
     Q_OBJECT
 
 public:
-    struct InfoVideo
-    {
-        std::string format;
-        int duration_sec{};
-        int count_stream{};
-
-        std::string videoCodec;
-        int width;
-        int height;
-
-        std::string audioCodec;
-        uint64_t channel;
-        int sample;
-    };
-
     explicit DecoderWorker(QObject *parent = nullptr);
     ~DecoderWorker();
 
@@ -69,5 +54,14 @@ private:
 
     void finish();
 };
+
+struct DecoderWorkerDeleter {
+    void operator()(DecoderWorker* decoder) const noexcept {
+        decoder->stop();
+        delete decoder;
+    }
+};
+
+using DecoderWorkerPtr = std::unique_ptr<DecoderWorker, DecoderWorkerDeleter>;
 
 #endif // DECODERWORKER_H

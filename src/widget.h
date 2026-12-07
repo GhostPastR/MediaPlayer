@@ -11,21 +11,11 @@ QT_BEGIN_NAMESPACE
 namespace Ui { class Widget; }
 QT_END_NAMESPACE
 
-class VideoWidget;
 class DecoderWorker;
 class FormPlayList;
 class VideoGLWidget;
 
 using TimerPtr = std::unique_ptr<QTimer>;
-
-struct DecoderWorkerDeleter {
-    void operator()(DecoderWorker* decoder) const noexcept {
-        decoder->stop();
-        delete decoder;
-    }
-};
-
-using DecoderWorkerPtr = std::unique_ptr<DecoderWorker, DecoderWorkerDeleter>;
 
 class Widget : public QWidget
 {
@@ -68,8 +58,6 @@ private:
     QThread *decodeThread_{};
     DecoderWorkerPtr decoder_{};
     TimerPtr timer_{};
-
-//    VideoWidget *videoWidget_{};
 
     VideoGLWidget *videoWidget_{};
     QPointer<FormPlayList> formPlayList_;

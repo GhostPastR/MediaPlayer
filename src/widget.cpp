@@ -6,7 +6,6 @@
 #include <QStandardPaths>
 #include <QTimer>
 
-#include "gui/videowidget.h"
 #include "gui/videoglwidget.h"
 #include "formplaylist.h"
 
@@ -39,9 +38,6 @@ Widget::Widget(const QStringList &listFile, QWidget *parent)
     setWindowTitle(title);
 
     QVBoxLayout *layout = new QVBoxLayout;
-//    videoWidget_ = new VideoWidget();
-//    layout->addWidget(videoWidget_);
-
     videoWidget_ = new VideoGLWidget();
     layout->addWidget(videoWidget_);
     ui->wVideo->setLayout(layout);
@@ -86,11 +82,8 @@ void Widget::start()
         closeVideo();
         return;
     }
-//    auto art = decoder_->extractCoverArt();
-//    videoWidget_->setFrame(art);
-//    if(!videoWidget_){
-//        qDebug() << "Error cover art";
-//    }
+    videoWidget_->setCoverArt(decoder_->extractCoverArt());
+
     auto codec = decoder_->createDecoders(videoWidget_);
     decoder_->moveToThread(decodeThread_);
 
@@ -111,8 +104,6 @@ void Widget::start()
     connect(decodeThread_, &QThread::started, decoder_.get(), [this]() {
         decoder_->start(); // путь к файлу
     });
-//    connect(decoder_.get(), &DecoderWorker::frameReady, videoWidget_,
-//            &VideoWidget::setFrame, Qt::DirectConnection);
     connect(decoder_.get(), &DecoderWorker::finished, decodeThread_, &QThread::quit);
     connect(decoder_.get(), &DecoderWorker::error, this, [](const QString &msg) {
         qDebug() << "Ошибка декодера:" << msg;

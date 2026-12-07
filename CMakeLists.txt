@@ -39,8 +39,6 @@ add_executable(MediaPlayer
     src/decoders/device/rubberbandprocessor.cpp
     src/decoders/device/rubberbandprocessor.h
 
-    src/gui/videowidget.cpp
-    src/gui/videowidget.h
     src/gui/seekslider.cpp
     src/gui/seekslider.h
     src/gui/videoglwidget.cpp

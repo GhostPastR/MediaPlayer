@@ -182,7 +182,6 @@ void VideoDecoder::frameProcessing(std::shared_ptr<MediaQueue> queue)
             double ref = mediaClock_ ? mediaClock_->getReferenceTime() : 0.0;
             if (front.pts <= ref) {
                 videoWidget_->submitFrame(front.framePtr.get());
-//                emit frameReady(std::make_shared<QImage>(std::move(front.image)));
                 pendingVideo.pop_front();
             } else {
                 break;
@@ -199,7 +198,6 @@ void VideoDecoder::frameProcessing(std::shared_ptr<MediaQueue> queue)
             pendingVideo.push_back(std::move(item.value()));
         } else {
             videoWidget_->submitFrame(item.value().framePtr.get());
-//            emit frameReady(std::make_shared<QImage>(std::move(item.value().image)));
         }
 
     }
