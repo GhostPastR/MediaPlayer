@@ -1,5 +1,7 @@
 #include "videoglwidget.h"
 
+#include <QPainter>
+
 extern "C" {
 #include <libavformat/avformat.h>
 }
@@ -15,14 +17,18 @@ VideoGLWidget::~VideoGLWidget()
     for (auto& t : tex_){
         if (t){
             glDeleteTextures(1, &t);
-            doneCurrent();
         }
     }
+    doneCurrent();
 }
 
 void VideoGLWidget::submitFrame(const AVFrame* frame)
 {
-    QMutexLocker l(&mtx_);
+    std::lock_guard lock(mutex_);
+    if (frame->hw_frames_ctx){
+        return;
+    }
+    mode_ = Mode::Video;
     const int hs[3] = { frame->height, (frame->height + 1) / 2, (frame->height + 1) / 2 };
     for (int i = 0; i < 3; ++i) {
         const size_t need = size_t(frame->linesize[i]) * hs[i];
@@ -36,6 +42,22 @@ void VideoGLWidget::submitFrame(const AVFrame* frame)
     QMetaObject::invokeMethod(this, "repaintQueued", Qt::QueuedConnection);
 }
 
+void VideoGLWidget::setCoverArt(std::shared_ptr<QImage> art)
+{
+    {
+        std::lock_guard lock(mutex_);
+        if (art && !art->isNull()) {
+            art_ = *art;          // забираем копию, shared_ptr нам больше не нужен
+            mode_ = Mode::Art;
+        } else {
+            art_ = QImage();
+            mode_ = Mode::Empty;
+        }
+        QMetaObject::invokeMethod(this, "repaintQueued", Qt::QueuedConnection);
+    }
+    update();
+}
+
 void VideoGLWidget::repaintQueued()
 {
     update();
@@ -44,9 +66,7 @@ void VideoGLWidget::repaintQueued()
 void VideoGLWidget::initializeGL()
 {
     initializeOpenGLFunctions();
-
-    qDebug() << "GL renderer:" << (const char*)glGetString(GL_RENDERER)
-                 << "| version:" << (const char*)glGetString(GL_VERSION);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
     prog_.addShaderFromSourceCode(QOpenGLShader::Vertex, R"(
         attribute vec2 aPos;
@@ -82,23 +102,53 @@ void VideoGLWidget::initializeGL()
 
 void VideoGLWidget::paintGL()
 {
+    Mode m;
+    {
+        std::lock_guard lock(mutex_);
+        m = mode_;
+    }
+
+    if (m == Mode::Empty) {
+        QPainter p(this);
+        p.fillRect(rect(), Qt::black);
+        return;
+    }
+
+    if (m == Mode::Art) {
+        QImage art;
+        {
+            std::lock_guard lock(mutex_);
+            art = art_;
+        }
+        QPainter p(this);
+        p.fillRect(rect(), Qt::black);
+        if (!art.isNull()) {
+            QImage scaled = art.scaled(size(), Qt::KeepAspectRatio,
+                                       Qt::SmoothTransformation);
+            p.drawImage((width() - scaled.width()) / 2,
+                        (height() - scaled.height()) / 2, scaled);
+        }
+        return;
+    }
+
+    std::lock_guard lock(mutex_);
     if (width_ == 0){
         return;
     }
-    QMutexLocker l(&mtx_);
 
     const int w[3] = { width_,  (width_ + 1) / 2, (width_ + 1) / 2 };
     const int h[3] = { height_, (height_ + 1) / 2, (height_ + 1) / 2 };
 
     for (int i = 0; i < 3; ++i) {
+        glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(GL_TEXTURE_2D, tex_[i]);
-        // аллокация — только если размер изменился (первый кадр или resize видео)
         if (texW_[i] != w[i] || texH_[i] != h[i]) {
             glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE, w[i], h[i], 0,
                          GL_LUMINANCE, GL_UNSIGNED_BYTE, nullptr);
-            texW_[i] = w[i]; texH_[i] = h[i];
+            texW_[i] = w[i];
+            texH_[i] = h[i];
         }
-        glPixelStorei(GL_UNPACK_ROW_LENGTH, linesize_[i]);  // шаг строки в байтах
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, linesize_[i]);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w[i], h[i],
                         GL_LUMINANCE, GL_UNSIGNED_BYTE, plane_[i].data());
     }
@@ -108,19 +158,13 @@ void VideoGLWidget::paintGL()
     prog_.setUniformValue("texY", 0);
     prog_.setUniformValue("texU", 1);
     prog_.setUniformValue("texV", 2);
-    for (int i = 0; i < 3; ++i) {
-        glActiveTexture(GL_TEXTURE0 + i);
-        glBindTexture(GL_TEXTURE_2D, tex_[i]);
-    }
 
     GLfloat verts[8] = {-1.f,-1.f, 1.f,-1.f, 1.f,1.f, -1.f,1.f};
-    GLfloat uv[8]    = {0.f,1.f, 1.f,1.f, 1.f,0.f, 0.f,0.f};
     int aPos = prog_.attributeLocation("aPos");
     glViewport(0, 0, this->width(), this->height());
-    glClearColor(0.f, 0.f, 0.f, 1.f); glClear(GL_COLOR_BUFFER_BIT);
+    glClearColor(0.f, 0.f, 0.f, 1.f);
+    glClear(GL_COLOR_BUFFER_BIT);
     glVertexAttribPointer(aPos, 2, GL_FLOAT, GL_FALSE, 0, verts);
     glEnableVertexAttribArray(aPos);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 0, uv);
-    glEnableVertexAttribArray(1);
     glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
 }

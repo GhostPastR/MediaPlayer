@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <atomic>
 #include <optional>
+#include <chrono>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -15,18 +16,23 @@ template<typename Item>
 class SafeQueue
 {
 public:
-    SafeQueue(size_t maxSize) : maxSize_(maxSize){}
+    SafeQueue(size_t maxSize) : maxSize_(maxSize ? maxSize : 1){}
     ~SafeQueue(){
         clear();
+        abort();
     }
 
     void push(Item item){
-        std::unique_lock<std::mutex> lock(mutex_);
-        // Ждём, пока очередь не освободится
-        notFull_.wait(lock, [this]() {
-            return queue_.size() < maxSize_ || abort_;
-        });
-        queue_.push(std::move(item));
+        {
+            std::unique_lock<std::mutex> lock(mutex_);
+            notFull_.wait(lock, [this]() {
+                return queue_.size() < maxSize_ || abort_;
+            });
+            if (abort_) {
+                return;
+            }
+            queue_.push(std::move(item));
+        }
         notEmpty_.notify_one();
     }
 
@@ -60,6 +66,7 @@ public:
             std::lock_guard<std::mutex> lock(mutex_);
             std::swap(queue_, empty);
         }
+        notEmpty_.notify_all();
         notFull_.notify_all();
     }
 

@@ -5,6 +5,7 @@
 
 void SeekSlider::mousePressEvent(QMouseEvent *event)
 {
+    QSlider::mousePressEvent(event);
     if (event->button() == Qt::LeftButton) {
         QStyleOptionSlider opt;
         initStyleOption(&opt);
@@ -31,5 +32,4 @@ void SeekSlider::mousePressEvent(QMouseEvent *event)
         event->accept();
         return;
     }
-    QSlider::mousePressEvent(event);
 }

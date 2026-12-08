@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <mutex>
 
 class MediaClock
 {
@@ -21,6 +22,7 @@ public:
     double getReferenceTime() const;
 
 private:
+    mutable std::mutex mutex_;
     std::atomic<double> audioTime_{};
     std::atomic<double> speed_{1.0};
     std::atomic<bool> audioEnded_{};
