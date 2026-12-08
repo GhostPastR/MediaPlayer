@@ -39,6 +39,10 @@ std::optional<InfoVideo> DecoderWorker::open(const QString &filePath)
     for (unsigned int i = 0; i < pFormatCtx_->nb_streams; i++) {
         AVStream *stream = pFormatCtx_->streams[i];
         AVCodecParameters *codecpar = stream->codecpar;
+        if (stream->disposition & AV_DISPOSITION_ATTACHED_PIC) {
+            coverStreamIndex_ = static_cast<int>(i);
+            continue;
+        }
         if(codecpar->codec_type == AVMEDIA_TYPE_VIDEO){
             info.videoCodec = avcodec_get_name(codecpar->codec_id);
             info.width = codecpar->width;
@@ -53,7 +57,7 @@ std::optional<InfoVideo> DecoderWorker::open(const QString &filePath)
     return info;
 }
 
-std::shared_ptr<QImage> DecoderWorker::extractCoverArt()
+QImage DecoderWorker::extractCoverArt()
 {
     if(!pFormatCtx_){
         return {};
@@ -74,7 +78,7 @@ std::shared_ptr<QImage> DecoderWorker::extractCoverArt()
             break; // Нашли первую обложку, выходим
         }
     }
-    return std::make_shared<QImage>(std::move(coverImage));
+    return coverImage;
 }
 
 std::optional<CodecFormat> DecoderWorker::createDecoders(VideoGLWidget *videoWidget)
@@ -199,6 +203,10 @@ void DecoderWorker::start()
             continue;
         }
 
+        if (packet->stream_index == coverStreamIndex_) {
+            av_packet_unref(packet);
+            continue;
+        }
         managerDecoder_->addPacket(packet->stream_index, packet);
         packet = av_packet_alloc();
     }

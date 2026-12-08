@@ -51,8 +51,11 @@ int main(int argc, char *argv[])
     QApplication a(argc, argv);
     qInstallMessageHandler(myMessageHandler);
     QStringList args = a.arguments();
-    Widget w(args.mid(1));
+    Widget w;
+    w.init(args.mid(1));
     w.show();
-    w.start();
+    if(args.size() > 1){
+        w.start();
+    }
     return a.exec();
 }

@@ -20,7 +20,7 @@ public:
     ~DecoderWorker();
 
     std::optional<InfoVideo> open(const QString &filePath);
-    std::shared_ptr<QImage> extractCoverArt();
+    QImage extractCoverArt();
     std::optional<CodecFormat> createDecoders(VideoGLWidget *videoWidget);
     int getSecond() const;
 
@@ -51,6 +51,8 @@ private:
 
     std::atomic<bool> seekRequested_{};
     std::atomic<double> seekTarget_{};
+
+    int coverStreamIndex_{-1};
 
     void finish();
 };

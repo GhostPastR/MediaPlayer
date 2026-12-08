@@ -1,6 +1,7 @@
 #include "videoglwidget.h"
 
 #include <QPainter>
+#include <QThread>
 
 extern "C" {
 #include <libavformat/avformat.h>
@@ -24,42 +25,39 @@ VideoGLWidget::~VideoGLWidget()
 
 void VideoGLWidget::submitFrame(const AVFrame* frame)
 {
-    std::lock_guard lock(mutex_);
-    if (frame->hw_frames_ctx){
-        return;
-    }
-    mode_ = Mode::Video;
-    const int hs[3] = { frame->height, (frame->height + 1) / 2, (frame->height + 1) / 2 };
-    for (int i = 0; i < 3; ++i) {
-        const size_t need = size_t(frame->linesize[i]) * hs[i];
-        if (plane_[i].size() < need){
-            plane_[i].resize(need); // рост только при смене размера
+    {
+        std::lock_guard lock(mutex_);
+        if (frame->hw_frames_ctx){
+            return;
         }
-        memcpy(plane_[i].data(), frame->data[i], need);
-        linesize_[i] = frame->linesize[i];
+        mode_ = Mode::Video;
+        const int hs[3] = { frame->height, (frame->height + 1) / 2, (frame->height + 1) / 2 };
+        for (int i = 0; i < 3; ++i) {
+            const size_t need = size_t(frame->linesize[i]) * hs[i];
+            if (plane_[i].size() < need){
+                plane_[i].resize(need);
+            }
+            memcpy(plane_[i].data(), frame->data[i], need);
+            linesize_[i] = frame->linesize[i];
+        }
+        width_ = frame->width;
+        height_ = frame->height;
     }
-    width_ = frame->width; height_ = frame->height;
-    QMetaObject::invokeMethod(this, "repaintQueued", Qt::QueuedConnection);
+    update();
 }
 
-void VideoGLWidget::setCoverArt(std::shared_ptr<QImage> art)
+void VideoGLWidget::setCoverArt(QImage art)
 {
     {
         std::lock_guard lock(mutex_);
-        if (art && !art->isNull()) {
-            art_ = *art;          // забираем копию, shared_ptr нам больше не нужен
+        if (!art.isNull()) {
+            art_ = art;          // забираем копию, shared_ptr нам больше не нужен
             mode_ = Mode::Art;
         } else {
             art_ = QImage();
             mode_ = Mode::Empty;
         }
-        QMetaObject::invokeMethod(this, "repaintQueued", Qt::QueuedConnection);
     }
-    update();
-}
-
-void VideoGLWidget::repaintQueued()
-{
     update();
 }
 
@@ -123,8 +121,7 @@ void VideoGLWidget::paintGL()
         QPainter p(this);
         p.fillRect(rect(), Qt::black);
         if (!art.isNull()) {
-            QImage scaled = art.scaled(size(), Qt::KeepAspectRatio,
-                                       Qt::SmoothTransformation);
+            QImage scaled = art.scaled(size(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
             p.drawImage((width() - scaled.width()) / 2,
                         (height() - scaled.height()) / 2, scaled);
         }
@@ -132,8 +129,10 @@ void VideoGLWidget::paintGL()
     }
 
     std::lock_guard lock(mutex_);
-    if (width_ == 0){
-        return;
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    if (width_ == 0) {
+        return;      // теперь на экране честный чёрный
     }
 
     const int w[3] = { width_,  (width_ + 1) / 2, (width_ + 1) / 2 };
@@ -162,8 +161,6 @@ void VideoGLWidget::paintGL()
     GLfloat verts[8] = {-1.f,-1.f, 1.f,-1.f, 1.f,1.f, -1.f,1.f};
     int aPos = prog_.attributeLocation("aPos");
     glViewport(0, 0, this->width(), this->height());
-    glClearColor(0.f, 0.f, 0.f, 1.f);
-    glClear(GL_COLOR_BUFFER_BIT);
     glVertexAttribPointer(aPos, 2, GL_FLOAT, GL_FALSE, 0, verts);
     glEnableVertexAttribArray(aPos);
     glDrawArrays(GL_TRIANGLE_FAN, 0, 4);

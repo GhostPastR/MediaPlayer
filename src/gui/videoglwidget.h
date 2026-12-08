@@ -18,10 +18,7 @@ public:
 
     // Вызывать из декодерного потока: кладём плоскости YUV420P и просим перерисовать
     void submitFrame(const AVFrame* frame);
-    void setCoverArt(std::shared_ptr<QImage> art);
-
-private slots:
-    void repaintQueued();
+    void setCoverArt(QImage art);
 
 protected:
     void initializeGL() override;

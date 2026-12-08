@@ -30,17 +30,27 @@ QString timeConvert(int seconds){
             .arg(seconds % 60, 2, 10, QChar('0'));
 }
 
-Widget::Widget(const QStringList &listFile, QWidget *parent)
+Widget::Widget(QWidget *parent)
     : QWidget(parent)
     , ui(new Ui::Widget)
 {
     ui->setupUi(this);
     setWindowTitle(title);
+    qApp->installEventFilter(this);
+}
 
-    QVBoxLayout *layout = new QVBoxLayout;
+Widget::~Widget()
+{
+    closeVideo();
+    delete ui;
+}
+
+void Widget::init(const QStringList &listFile)
+{
+    layout_ = new QVBoxLayout;
     videoWidget_ = new VideoGLWidget();
-    layout->addWidget(videoWidget_);
-    ui->wVideo->setLayout(layout);
+    layout_->addWidget(videoWidget_);
+    ui->wVideo->setLayout(layout_);
 
     formPlayList_ = new FormPlayList(listFile);
     connect(formPlayList_, &FormPlayList::openFile, this, [this](const QString& file) {
@@ -55,14 +65,6 @@ Widget::Widget(const QStringList &listFile, QWidget *parent)
         isRewind_ = true;
         emit seekRequested(value);
     });
-
-    qApp->installEventFilter(this);
-}
-
-Widget::~Widget()
-{
-    closeVideo();
-    delete ui;
 }
 
 void Widget::start()
@@ -73,6 +75,9 @@ void Widget::start()
         return;
     }
 
+    videoWidget_ = new VideoGLWidget();
+    layout_->addWidget(videoWidget_);
+
     decodeThread_ = new QThread(this);
     decoder_ = DecoderWorkerPtr(new DecoderWorker());
 
@@ -82,8 +87,6 @@ void Widget::start()
         closeVideo();
         return;
     }
-//    videoWidget_->setCoverArt(decoder_->extractCoverArt());
-
     auto codec = decoder_->createDecoders(videoWidget_);
     decoder_->moveToThread(decodeThread_);
 
@@ -102,7 +105,9 @@ void Widget::start()
 
     // Соединяем сигналы
     connect(decodeThread_, &QThread::started, decoder_.get(), [this]() {
-        decoder_->start(); // путь к файлу
+        if(decoder_){
+            decoder_->start(); // путь к файлу
+        }
     });
     connect(decoder_.get(), &DecoderWorker::finished, decodeThread_, &QThread::quit);
     connect(decoder_.get(), &DecoderWorker::error, this, [](const QString &msg) {
@@ -141,6 +146,7 @@ void Widget::start()
         timer_->start();
     }
     isPaused_ = false;
+    videoWidget_->setCoverArt(decoder_->extractCoverArt());
     decodeThread_->start();
 }
 
@@ -296,6 +302,10 @@ void Widget::closeVideo()
     decodeThread_ = nullptr;
 
     timer_.reset();
+
+    layout_->removeWidget(videoWidget_);
+    delete videoWidget_;
+    videoWidget_ = nullptr;
 }
 
 void Widget::closeEvent(QCloseEvent *event) {
