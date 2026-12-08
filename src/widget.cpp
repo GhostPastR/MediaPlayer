@@ -82,7 +82,7 @@ void Widget::start()
         closeVideo();
         return;
     }
-    videoWidget_->setCoverArt(decoder_->extractCoverArt());
+//    videoWidget_->setCoverArt(decoder_->extractCoverArt());
 
     auto codec = decoder_->createDecoders(videoWidget_);
     decoder_->moveToThread(decodeThread_);

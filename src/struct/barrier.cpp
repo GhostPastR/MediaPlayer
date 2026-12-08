@@ -1,50 +1,52 @@
 #include "barrier.h"
+#include <algorithm>
 
-Barrier::Barrier(std::size_t n) : total_(n) {}
-
-// --- побочный поток ---
-void Barrier::arrive_and_wait()
+void Barrier::arrive_and_wait(std::size_t slot)
 {
     std::unique_lock<std::mutex> lk(m_);
-
-    if (!active_){
-        return;             // main ещё не взвёл — ничего не делаем
+    if (!active_ || abort_) {
+        return;
     }
-
-    ++arrived_;
-    if (arrived_ == total_){
+    parked_[slot] = true;
+    if (allParked()) {
         cv_.notify_all();
     }
-
-    const std::size_t my_round = round_;
     cv_.wait(lk, [&]{
-        return released_ || round_ != my_round;
+        return !active_ || abort_;
     });
 }
 
-// --- главный поток: ждём, пока все проинкрементируют ---
-void Barrier::wait_all_arrived()
+void Barrier::pause_and_wait()
 {
     std::unique_lock<std::mutex> lk(m_);
+    if (abort_){
+        return;
+    }
     active_ = true;
     cv_.wait(lk, [&]{
-        return arrived_ == total_;
+        return abort_ || allParked();
     });
 }
 
-// --- главный поток: отпустить всех ---
 void Barrier::release()
 {
-    std::unique_lock<std::mutex> lk(m_);
-
-    // Отпускаем всех, кто ждёт текущий раунд
-    released_ = true;
+    std::lock_guard<std::mutex> lk(m_);
+    if (!active_){
+        return;
+    }
+    std::fill(parked_.begin(), parked_.end(), false);
+    active_ = false;
     cv_.notify_all();
+}
 
-    // Переходим к следующему раунду СРАЗУ — не нужно ждать,
-    // пока потоки выйдут: они увидят round_ != my_round и выйдут.
-    ++round_;
-    arrived_ = {};
-    active_ = {};
-    released_ = {};
+void Barrier::abort()
+{
+    std::lock_guard<std::mutex> lk(m_);
+    abort_ = true;
+    cv_.notify_all();
+}
+
+bool Barrier::allParked() const
+{
+    return std::all_of(parked_.begin(), parked_.end(), [](bool b) { return b; });
 }

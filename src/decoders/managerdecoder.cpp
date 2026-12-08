@@ -7,7 +7,7 @@
 
 #include <QDebug>
 
-constexpr std::size_t countThread = 3;
+constexpr std::size_t countThread = 2;
 constexpr int countPacket = 10;
 
 ManagerDecoder::ManagerDecoder(int videoIndex, int audioIndex)
@@ -195,7 +195,7 @@ void ManagerDecoder::addPacket(int indexStream, AVPacket *packet)
 
 void ManagerDecoder::barrierWait()
 {
-    barrier_->wait_all_arrived();
+    barrier_->pause_and_wait();
 }
 
 void ManagerDecoder::barrierRelease()

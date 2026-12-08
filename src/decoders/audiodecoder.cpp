@@ -201,19 +201,18 @@ void AudioDecoder::decoder()
     Frame filteredFrame;
     AVRational timeBase = context_.stream->time_base;
 
-    int64_t outputSamplesWritten_ = 0;
+    int64_t outputSamplesWritten = 0;
     while (!stopRequested_) {
         waitPaused();
-        barrier_->arrive_and_wait();
+        barrier_->arrive_and_wait(0);
         if (flushRequested_.exchange(false)) {
             avcodec_flush_buffers(context_.codec);
             rbProcessor.reset(context_.codec->sample_rate, 2);
             rbProcessor.setSpeed(speed_.load());
-            outputSamplesWritten_ = 0;
+            outputSamplesWritten = 0;
             if(audioDevice_){
                 audioDevice_->clearPcmRb();
             }
-            continue;
         }
 
         auto packet = queue_->pop();
@@ -296,10 +295,10 @@ void AudioDecoder::decoder()
                     continue;
                 }
                 audioDevice_->readData(pcm, actual);
-                outputSamplesWritten_ += retrieved;
+                outputSamplesWritten += retrieved;
 
                 if (mediaClock_) {
-                    const double audioTime = (static_cast<double>(outputSamplesWritten_)
+                    const double audioTime = (static_cast<double>(outputSamplesWritten)
                                         - audioDevice_->bufferedFrames()) / context_.codec->sample_rate;
                     mediaClock_->setAudioTime(seekTargetSec_ + speed_.load() * audioTime);
                 }

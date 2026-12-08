@@ -3,29 +3,29 @@
 
 #include <mutex>
 #include <condition_variable>
+#include <vector>
 
 class Barrier {
 public:
-    explicit Barrier(std::size_t n);
+    explicit Barrier(std::size_t total) : parked_(total, false) {}
 
-    // --- побочный поток ---
-    void arrive_and_wait();
-    // --- главный поток: ждём, пока все проинкрементируют ---
-    void wait_all_arrived();
-    // --- главный поток: отпустить всех ---
+    // рабочий поток; slot — фиксированный номер потока (0 .. total-1)
+    void arrive_and_wait(std::size_t slot);
+    // main: припарковать всех и дождаться
+    void pause_and_wait();
+    // main: отпустить всех
     void release();
+    // аварийный выход (seek/stop)
+    void abort();
 
 private:
+    bool allParked() const;
+
     std::mutex m_;
     std::condition_variable cv_;
-
-    const std::size_t total_;
-
-    // Состояние текущего раунда main
-    std::size_t round_{};     // номер текущего раунда main
-    std::size_t arrived_{};     // сколько пришло в этом раунде
-    bool active_{}; // main в wait_all_arrived
-    bool released_{}; // main дал сигнал
+    std::vector<bool> parked_;
+    bool active_{};
+    bool abort_{};
 };
 
 #endif // BARRIER_H

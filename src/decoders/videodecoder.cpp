@@ -60,7 +60,6 @@ void VideoDecoder::stop()
 void VideoDecoder::seekFlush(double targetSec)
 {
     flushRequested_ = true;
-    flushRequestedProcessing_ = true;
     seekTargetSec_ = targetSec;
 }
 
@@ -78,18 +77,21 @@ void VideoDecoder::decoder()
     SwsContextPtr swsContext;
 
     auto mediaQueue = std::make_shared<MediaQueue>(countPacket);
+    barrierVideo_ = std::make_shared<Barrier>(1);
     thread_ = std::thread([this, mediaQueue]() {
         frameProcessing(mediaQueue);
     });
 
     while (!stopRequested_) {
         waitPaused();
-        barrier_->arrive_and_wait();
+        barrier_->arrive_and_wait(1);
         if (flushRequested_.exchange(false)) {
+            barrierVideo_->pause_and_wait();
+            flushRequestedProcessing_ = true;
             mediaQueue->clear();
             // Обработка перемотки — сброс буферов декодера
             avcodec_flush_buffers(context_.codec);
-            continue;
+            barrierVideo_->release();
         }
 
         auto packet = queue_->pop();
@@ -129,18 +131,6 @@ void VideoDecoder::decoder()
                 continue;
             }
 
-//            auto image = QImage(srcFrame->width, srcFrame->height, QImage::Format_RGB32);
-//            uint8_t* destData[4] = { image.bits(), nullptr, nullptr, nullptr };
-//            int destLinesize[4]  = { (int)image.bytesPerLine(), 0, 0, 0 };
-
-//            sws_scale(swsContext.get(), srcFrame->data, srcFrame->linesize, 0,
-//                      srcFrame->height, destData, destLinesize);
-
-//            VideoItem item;
-//            item.pts = time;
-//            item.image = std::move(image);
-//            mediaQueue->push(std::move(item));
-
             Frame yuv;
             yuv->format = AV_PIX_FMT_YUV420P;
             yuv->width  = srcFrame->width;
@@ -168,7 +158,7 @@ void VideoDecoder::frameProcessing(std::shared_ptr<MediaQueue> queue)
     std::deque<VideoItem> pendingVideo;
     while (!stopRequested_) {
         waitPaused();
-        barrier_->arrive_and_wait();
+        barrierVideo_->arrive_and_wait(0);
         if (flushRequestedProcessing_.exchange(false)) {
             pendingVideo.clear();
         }
@@ -230,7 +220,7 @@ bool VideoDecoder::createContext(int videoIdx)
                     if (*p == AV_PIX_FMT_DXVA2_VLD) return AV_PIX_FMT_DXVA2_VLD;
                 return fmts[0];
             };
-            av_buffer_unref(&hwCtx); // ОДИН unref — нашу исходную ссылку отпускаем
+            av_buffer_unref(&hwCtx);
         } else {
             // DXVA2 недоступен (нет в сборке FFmpeg или нет D3D9) — софт-декод
             qDebug() << "DXVA2 недоступен, работаем софт-декодом";

@@ -32,27 +32,4 @@ void SeekSlider::mousePressEvent(QMouseEvent *event)
         return;
     }
     QSlider::mousePressEvent(event);
-
-//    if (event->button() == Qt::LeftButton) {
-//        QStyleOptionSlider opt;
-//        opt.initFrom(this);                    // инициализация базовыми параметрами виджета
-//        opt.orientation = orientation();       // ориентация слайдера
-//        opt.minimum = minimum();               // минимум
-//        opt.maximum = maximum();               // максимум
-//        opt.sliderPosition = sliderPosition(); // текущая позиция ползунка
-//        opt.sliderValue = value();             // текущее значение
-
-//        QRect groove = style()->subControlRect(QStyle::CC_Slider, &opt,
-//                                               QStyle::SC_SliderGroove, this);
-//        int span = groove.width();
-//        int pos = event->pos().x() - groove.x();
-//        // Ограничиваем pos, чтобы не выйти за пределы
-//        pos = qBound(0, pos, span);
-//        int value = QStyle::sliderValueFromPosition(minimum(), maximum(), pos, span);
-//        setValue(value);
-//        emit clickedAt(value);
-//        event->accept();
-//        return;
-//    }
-//    QSlider::mousePressEvent(event);
 }

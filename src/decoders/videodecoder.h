@@ -51,6 +51,7 @@ private:
     std::atomic<bool> flushRequestedProcessing_{};
     std::atomic<double> seekTargetSec_{};
     std::shared_ptr<Barrier> barrier_;
+    std::shared_ptr<Barrier> barrierVideo_;
     std::shared_ptr<MediaClock> mediaClock_;
     std::atomic<bool> speedChanged_{};
     std::thread thread_;
