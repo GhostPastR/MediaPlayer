@@ -75,9 +75,6 @@ void Widget::start()
         return;
     }
 
-    videoWidget_ = new VideoGLWidget();
-    layout_->addWidget(videoWidget_);
-
     decodeThread_ = new QThread(this);
     decoder_ = DecoderWorkerPtr(new DecoderWorker());
 
@@ -302,10 +299,6 @@ void Widget::closeVideo()
     decodeThread_ = nullptr;
 
     timer_.reset();
-
-    layout_->removeWidget(videoWidget_);
-    delete videoWidget_;
-    videoWidget_ = nullptr;
 }
 
 void Widget::closeEvent(QCloseEvent *event) {
