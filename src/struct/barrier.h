@@ -15,8 +15,6 @@ public:
     void pause_and_wait();
     // main: отпустить всех
     void release();
-    // аварийный выход (seek/stop)
-    void abort();
 
 private:
     bool allParked() const;
@@ -25,7 +23,6 @@ private:
     std::condition_variable cv_;
     std::vector<bool> parked_;
     bool active_{};
-    bool abort_{};
 };
 
 #endif // BARRIER_H

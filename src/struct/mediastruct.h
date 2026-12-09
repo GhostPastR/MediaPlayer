@@ -2,16 +2,14 @@
 #define MEDIASTRUCT_H
 
 #include <memory>
-#include <QImage>
-#include <QByteArray>
+#include <string>
+#include <cstdint>
 
 extern "C" {
 #include <libavformat/avformat.h>
+#include <libavcodec/avcodec.h>
 #include <libswscale/swscale.h>
 }
-
-class AVCodecContext;
-class AVStream;
 
 struct Context
 {

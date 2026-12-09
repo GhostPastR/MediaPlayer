@@ -14,7 +14,6 @@ public:
     void setSpeed(double speed);
 
     void setAudioEnded(bool ended);
-    bool isAudioEnded() const;
 
     void pause();
     void resume();
@@ -24,8 +23,8 @@ public:
 private:
     mutable std::mutex mutex_;
     std::atomic<double> audioTime_{};
-    std::atomic<double> speed_{1.0};
-    std::atomic<bool> audioEnded_{};
+    double speed_{1.0};
+    bool audioEnded_{};
 
     std::chrono::steady_clock::time_point endTime_{};
     std::chrono::steady_clock::time_point pausedAt_{};
