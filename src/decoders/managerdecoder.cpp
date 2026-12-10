@@ -178,18 +178,20 @@ void ManagerDecoder::clearQueue()
 
 void ManagerDecoder::addBackPacket()
 {
-    videoQueue_->push(nullptr);
-    audioQueue_->push(nullptr);
+    videoQueue_->push(PacketPtr(nullptr));
+    audioQueue_->push(PacketPtr(nullptr));
 }
 
-void ManagerDecoder::addPacket(int indexStream, AVPacket *packet)
+void ManagerDecoder::addPacket(int indexStream, PacketPtr packet)
 {
     if (indexStream == videoIndex_) {
-        videoQueue_->push(packet);
-    } else if (indexStream == audioIndex_) {
-        audioQueue_->push(packet);
-    } else {
-        av_packet_unref(packet);
+        videoQueue_->push(std::move(packet));
+    }
+    else if (indexStream == audioIndex_) {
+        audioQueue_->push(std::move(packet));
+    }
+    else {
+        packet.unref();
     }
 }
 

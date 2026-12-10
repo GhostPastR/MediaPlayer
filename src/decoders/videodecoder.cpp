@@ -99,15 +99,14 @@ void VideoDecoder::decoder()
             continue;
         }
 
-        avcodec_send_packet(context_.codec, packet.value());
-        AVPacket* p = packet.value();
-        av_packet_free(&p);
+        avcodec_send_packet(context_.codec, packet.value().get());
+        packet.reset();
 
         while ((avcodec_receive_frame(context_.codec, frame.get()) == 0) && !stopRequested_) {
             AVFrame* srcFrame = frame.get();
             if (frame->hw_frames_ctx) {
                 if (av_hwframe_transfer_data(hwFrame.get(), frame.get(), 0) < 0) {
-                    av_frame_unref(frame.get());
+                    frame.unref();
                     continue;
                 }
                 hwFrame->pts = frame->pts;
@@ -117,17 +116,17 @@ void VideoDecoder::decoder()
             createSwsContext(swsContext, srcFrame);
 
             if (srcFrame->flags & AV_FRAME_FLAG_CORRUPT){
-                av_frame_unref(frame.get());
+                frame.unref();
                 continue;
             }
             if (srcFrame->pts == AV_NOPTS_VALUE){
-                av_frame_unref(frame.get());
+                frame.unref();
                 continue;
             }
 
             auto time = srcFrame->pts * av_q2d(timeBase);
             if (time < seekTargetSec_) {
-                av_frame_unref(frame.get());
+                frame.unref();
                 continue;
             }
 
@@ -146,8 +145,8 @@ void VideoDecoder::decoder()
             item.framePtr = std::move(yuv);
             mediaQueue->push(std::move(item));
 
-            av_frame_unref(hwFrame.get());
-            av_frame_unref(frame.get());
+            hwFrame.unref();
+            frame.unref();
         }
     }
     qDebug() << "[VideoDecoder] завершён";

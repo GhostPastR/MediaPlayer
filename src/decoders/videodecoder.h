@@ -14,7 +14,7 @@ class MediaClock;
 class VideoGLWidget;
 
 using MediaQueue = SafeQueue<VideoItem>;
-using PacketQueue = SafeQueue<AVPacket*>;
+using PacketQueue = SafeQueue<PacketPtr>;
 
 class VideoDecoder : public QThread, public PauseStopDecoder
 {

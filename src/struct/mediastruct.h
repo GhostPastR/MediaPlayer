@@ -54,6 +54,14 @@ public:
     explicit operator bool() const noexcept {
         return static_cast<bool>(frame_);
     }
+    void unref() noexcept {
+        if (frame_){
+            av_frame_unref(frame_.get());
+        }
+    }
+    void reset() noexcept {
+        frame_.reset();
+    }
 
 private:
     struct Deleter {
@@ -64,6 +72,43 @@ private:
         }
     };
     std::unique_ptr<AVFrame, Deleter> frame_;
+};
+
+
+
+class PacketPtr {
+public:
+    PacketPtr() : packet_(av_packet_alloc()) {}
+    PacketPtr(AVPacket* packet) : packet_(packet) {}
+
+    AVPacket* get() const noexcept {
+        return packet_.get();
+    }
+    AVPacket* operator->() const noexcept {
+        return packet_.get();
+    }
+    explicit operator bool() const noexcept {
+        return static_cast<bool>(packet_);
+    }
+
+    void unref() noexcept {
+        if (packet_){
+            av_packet_unref(packet_.get());
+        }
+    }
+    void reset() noexcept {
+        packet_.reset();
+    }
+
+private:
+    struct Deleter {
+        void operator()(AVPacket* packet) const noexcept {
+            if (packet){
+                av_packet_free(&packet);
+            }
+        }
+    };
+    std::unique_ptr<AVPacket, Deleter> packet_;
 };
 
 

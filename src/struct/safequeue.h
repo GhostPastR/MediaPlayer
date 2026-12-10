@@ -18,8 +18,8 @@ class SafeQueue
 public:
     SafeQueue(size_t maxSize) : maxSize_(maxSize ? maxSize : 1){}
     ~SafeQueue(){
-        clear();
         abort();
+        clear();
     }
 
     void push(Item item){
@@ -88,34 +88,5 @@ private:
     std::condition_variable notFull_;
     bool abort_{};
 };
-
-template<>
-inline void SafeQueue<AVPacket*>::push(AVPacket* item)
-{
-    {
-        std::unique_lock<std::mutex> lock(mutex_);
-        notFull_.wait(lock, [this]() {
-            return queue_.size() < maxSize_ || abort_;
-        });
-        if (abort_) {
-            av_packet_free(&item);
-            return;
-        }
-        queue_.push(item);
-    }
-    notEmpty_.notify_one();
-}
-
-template<>
-inline void SafeQueue<AVPacket*>::clear()
-{
-    std::lock_guard<std::mutex> lock(mutex_);
-    while (!queue_.empty()) {
-        auto item = queue_.front();
-        queue_.pop();
-        av_packet_free(&item);
-    }
-    notFull_.notify_all();
-}
 
 #endif // SAFEQUEUE_H

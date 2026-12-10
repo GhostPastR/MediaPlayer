@@ -228,14 +228,13 @@ void AudioDecoder::decoder()
             }
             continue;
         }
-        avcodec_send_packet(context_.codec, packet.value());
-        av_packet_free(&packet.value());
+        avcodec_send_packet(context_.codec, packet.value().get());
+        packet.value().reset();
 
         while (avcodec_receive_frame(context_.codec, frame.get()) == 0 && !stopRequested_) {
             // 3) декодер -> FLTP
             int outSamples = swr_get_out_samples(swrCtxIn, frame->nb_samples);
-
-            av_frame_unref(fltFrame.get());
+            fltFrame.unref();
             fltFrame->format = AV_SAMPLE_FMT_FLTP;
             fltFrame->sample_rate = context_.codec->sample_rate;
             fltFrame->ch_layout = AV_CHANNEL_LAYOUT_STEREO;
@@ -264,7 +263,7 @@ void AudioDecoder::decoder()
 
             int avail = rbProcessor.available();
             while (avail > 0) {
-                av_frame_unref(filteredFrame.get());
+                filteredFrame.unref();
                 filteredFrame->format = AV_SAMPLE_FMT_FLTP;
                 filteredFrame->sample_rate = context_.codec->sample_rate;
                 filteredFrame->ch_layout = AV_CHANNEL_LAYOUT_STEREO;
@@ -304,7 +303,7 @@ void AudioDecoder::decoder()
                 }
                 avail = rbProcessor.available();
             }
-            av_frame_unref(frame.get());
+            frame.unref();
         }
     }
 

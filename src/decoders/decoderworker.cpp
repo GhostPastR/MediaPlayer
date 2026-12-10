@@ -171,8 +171,8 @@ void DecoderWorker::start()
         return;
     }
 
-    AVPacket *packet = av_packet_alloc();
     while (!stopRequested_) {
+        PacketPtr packetPtr;
         if (seekRequested_.exchange(false)) {
             managerDecoder_->barrierWait();
 
@@ -193,7 +193,7 @@ void DecoderWorker::start()
             continue;
         }
 
-        int ret = av_read_frame(pFormatCtx_, packet);
+        int ret = av_read_frame(pFormatCtx_, packetPtr.get());
         if (ret < 0) {
 //            char errbuf[AV_ERROR_MAX_STRING_SIZE];
 //            av_strerror(ret, errbuf, sizeof(errbuf));
@@ -202,15 +202,12 @@ void DecoderWorker::start()
             managerDecoder_->addBackPacket();
             continue;
         }
-
-        if (packet->stream_index == coverStreamIndex_) {
-            av_packet_unref(packet);
+        const auto index = packetPtr->stream_index;
+        if (index == coverStreamIndex_) {
+            packetPtr.unref();
             continue;
         }
-        managerDecoder_->addPacket(packet->stream_index, packet);
-        packet = av_packet_alloc();
+        managerDecoder_->addPacket(index, std::move(packetPtr));
     }
-
-    av_packet_free(&packet);
     qDebug() << "[DecoderWorker] завершён";
 }

@@ -12,7 +12,7 @@ class MediaClock;
 class Barrier;
 class VideoGLWidget;
 
-using PacketQueue = SafeQueue<AVPacket*>;
+using PacketQueue = SafeQueue<PacketPtr>;
 
 class ManagerDecoder
 {
@@ -46,7 +46,7 @@ public:
 
     void clearQueue();
     void addBackPacket();
-    void addPacket(int indexStream, AVPacket* packet);
+    void addPacket(int indexStream, PacketPtr packet);
 
     void barrierWait();
     void barrierRelease();

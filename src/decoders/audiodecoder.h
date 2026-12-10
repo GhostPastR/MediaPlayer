@@ -14,7 +14,7 @@ class MediaClock;
 class AudioDevice;
 class Barrier;
 
-using PacketQueue = SafeQueue<AVPacket*>;
+using PacketQueue = SafeQueue<PacketPtr>;
 
 class AudioDecoder : public QThread, public PauseStopDecoder
 {
