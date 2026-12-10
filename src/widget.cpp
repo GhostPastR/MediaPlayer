@@ -8,8 +8,10 @@
 
 #include "gui/videoglwidget.h"
 #include "formplaylist.h"
+#include "system/system_function.h"
 
 #include <QDebug>
+
 
 constexpr int timeIntervalMSec = 100;
 constexpr int maxAudioVolume = 100;
@@ -37,12 +39,14 @@ Widget::Widget(QWidget *parent)
     ui->setupUi(this);
     setWindowTitle(title);
     qApp->installEventFilter(this);
+    sys::preventSleep(true);
 }
 
 Widget::~Widget()
 {
     closeVideo();
     delete ui;
+    sys::preventSleep(false);
 }
 
 void Widget::init(const QStringList &listFile)
@@ -211,6 +215,7 @@ void Widget::on_pbPlay_clicked()
             qDebug() << "Pause";
             decoder_->pause();
         }
+        sys::preventSleep(isPaused_);
         isPaused_ = !isPaused_;
     }
 }

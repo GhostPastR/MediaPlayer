@@ -17,6 +17,9 @@ endif()
 find_package(Qt5 COMPONENTS Widgets Multimedia REQUIRED)
 
 add_executable(MediaPlayer
+    src/system/system_function.h
+    src/system/system_function.cpp
+
     src/struct/mediastruct.h
     src/struct/mediaclock.h
     src/struct/mediaclock.cpp

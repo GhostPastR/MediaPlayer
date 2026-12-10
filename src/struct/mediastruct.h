@@ -45,14 +45,22 @@ class Frame {
 public:
     Frame() : frame_(av_frame_alloc()) {}
 
-    AVFrame* get() const noexcept { return frame_.get(); }
-    AVFrame* operator->() const noexcept { return frame_.get(); }
-    explicit operator bool() const noexcept { return static_cast<bool>(frame_); }
+    AVFrame* get() const noexcept {
+        return frame_.get();
+    }
+    AVFrame* operator->() const noexcept {
+        return frame_.get();
+    }
+    explicit operator bool() const noexcept {
+        return static_cast<bool>(frame_);
+    }
 
 private:
     struct Deleter {
         void operator()(AVFrame* f) const noexcept {
-            if (f) av_frame_free(&f);
+            if (f){
+                av_frame_free(&f);
+            }
         }
     };
     std::unique_ptr<AVFrame, Deleter> frame_;

@@ -4,8 +4,7 @@
 #include <QTextStream>
 #include <QDateTime>
 #include <QDir>
-
-//#include <windows.h>
+#include "system/system_function.h"
 
 static QFile g_logFile;
 
@@ -50,7 +49,8 @@ void myMessageHandler(QtMsgType type, const QMessageLogContext &context, const Q
 
 int main(int argc, char *argv[])
 {
-//    LoadLibraryA("exchndl.dll");
+    sys::loadLibraryDebug();
+
     QApplication a(argc, argv);
     qInstallMessageHandler(myMessageHandler);
     QStringList args = a.arguments();
