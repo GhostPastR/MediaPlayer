@@ -27,7 +27,6 @@ public:
     ~Widget();
 
     void init(const QStringList &listFile = {});
-
     void start();
 
 signals:
@@ -58,7 +57,7 @@ private:
     double speedVideo_ = 1;
     QString file_;
 
-    QThread *decodeThread_{};
+    QThreadPtr decodeThread_;
     DecoderWorkerPtr decoder_{};
     TimerPtr timer_{};
 

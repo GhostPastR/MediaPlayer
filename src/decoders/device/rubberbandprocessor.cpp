@@ -40,9 +40,10 @@ int RubberBandProcessor::getStartDelay() const
 void RubberBandProcessor::reset(int sampleRate, int channels)
 {
     int options = RubberBand::RubberBandStretcher::OptionProcessRealTime
+                | RubberBand::RubberBandStretcher::OptionPhaseIndependent
                 | RubberBand::RubberBandStretcher::OptionEngineFiner
-                | RubberBand::RubberBandStretcher::OptionFormantPreserved
-                | RubberBand::RubberBandStretcher::OptionWindowShort;
+                | RubberBand::RubberBandStretcher::OptionPitchHighQuality
+                | RubberBand::RubberBandStretcher::OptionWindowLong;
     stretcher_ = std::make_unique<RubberBand::RubberBandStretcher>(
         sampleRate, channels, options, 1.0, 1.0);
 }

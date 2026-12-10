@@ -79,7 +79,7 @@ void Widget::start()
         return;
     }
 
-    decodeThread_ = new QThread(this);
+    decodeThread_ = QThreadPtr(new QThread());
     decoder_ = DecoderWorkerPtr(new DecoderWorker());
 
     auto info = decoder_->open(file_);
@@ -89,7 +89,7 @@ void Widget::start()
         return;
     }
     auto codec = decoder_->createDecoders(videoWidget_);
-    decoder_->moveToThread(decodeThread_);
+    decoder_->moveToThread(decodeThread_.get());
 
     if(!codec.has_value()){
         qDebug() << "Error createDecoders!";
@@ -105,12 +105,12 @@ void Widget::start()
     ui->sliderTime->setMaximum(durationVideo_);
 
     // Соединяем сигналы
-    connect(decodeThread_, &QThread::started, decoder_.get(), [this]() {
+    connect(decodeThread_.get(), &QThread::started, decoder_.get(), [this]() {
         if(decoder_){
             decoder_->start(); // путь к файлу
         }
     });
-    connect(decoder_.get(), &DecoderWorker::finished, decodeThread_, &QThread::quit);
+    connect(decoder_.get(), &DecoderWorker::finished, decodeThread_.get(), &QThread::quit);
     connect(decoder_.get(), &DecoderWorker::error, this, [](const QString &msg) {
         qDebug() << "Ошибка декодера:" << msg;
     });
@@ -295,14 +295,7 @@ void Widget::openVideo()
 void Widget::closeVideo()
 {
     decoder_.reset();
-
-    if (decodeThread_) {
-        decodeThread_->quit();
-        decodeThread_->wait();
-    }
-    delete decodeThread_;
-    decodeThread_ = nullptr;
-
+    decodeThread_.reset();
     timer_.reset();
 }
 

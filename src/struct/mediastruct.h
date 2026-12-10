@@ -11,6 +11,8 @@ extern "C" {
 #include <libswscale/swscale.h>
 }
 
+#include <QThread>
+
 struct Context
 {
     AVCodecContext *codec{};
@@ -74,6 +76,12 @@ private:
     std::unique_ptr<AVFrame, Deleter> frame_;
 };
 
+struct VideoItem
+{
+    double pts = 0.0;
+    Frame framePtr;
+};
+
 
 
 class PacketPtr {
@@ -123,10 +131,20 @@ struct SwsDeleter {
 
 using SwsContextPtr = std::unique_ptr<SwsContext, SwsDeleter>;
 
-struct VideoItem
-{
-    double pts = 0.0;
-    Frame framePtr;
+
+
+struct QThreadDeleter {
+    void operator()(QThread* thread) const noexcept {
+        if (thread) {
+            if (thread->isRunning()) {
+                thread->quit();
+                thread->wait();
+            }
+            delete thread;
+        }
+    }
 };
+
+using QThreadPtr = std::unique_ptr<QThread, QThreadDeleter>;
 
 #endif // MEDIASTRUCT_H
