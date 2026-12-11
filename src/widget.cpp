@@ -249,7 +249,8 @@ void Widget::on_cbSpeedVideo_currentIndexChanged(int index)
 void Widget::on_audioVolume_sliderMoved(int position)
 {
     if(decoder_){
-        auto volume = static_cast<float>(position) / ui->audioVolume->maximum();
+        auto volume = static_cast<float>(position) / maxAudioVolume;
+        qDebug() << volume;
         decoder_->setVolume(volume);
     }
 }

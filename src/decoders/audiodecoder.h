@@ -57,8 +57,8 @@ private:
     std::unique_ptr<AudioDevice> audioDevice_;
     std::shared_ptr<Barrier> barrier_;
 
-    std::optional<SwrContext*> createOutSwrContext();
     void decoder();
+    void soundAmplification(Frame &fltFrame);
 };
 
 #endif // AUDIODECODER_H

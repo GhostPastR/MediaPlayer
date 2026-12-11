@@ -7,10 +7,6 @@
 
 #include <QDebug>
 
-extern "C" {
-#include <libswresample/swresample.h>
-}
-
 AudioDecoder::AudioDecoder(AVFormatContext *formatContext, std::shared_ptr<PacketQueue> queue,
                            std::shared_ptr<MediaClock> mediaClock, std::shared_ptr<Barrier> barrier,
                            QObject *parent) : QThread(parent)
@@ -94,25 +90,6 @@ void AudioDecoder::run()
     decoder();
 }
 
-std::optional<SwrContext *> AudioDecoder::createOutSwrContext()
-{
-    SwrContext *swrCtxOut;
-    AVChannelLayout out_layout = AV_CHANNEL_LAYOUT_STEREO;
-    auto ret = swr_alloc_set_opts2(&swrCtxOut,
-                                    &out_layout,
-                                    AV_SAMPLE_FMT_S16,
-                                    context_.codec->sample_rate,
-                                    &out_layout,       // FLTP стерео
-                                    AV_SAMPLE_FMT_FLTP,        // Внимание: planar float
-                                    context_.codec->sample_rate,
-                                    0, nullptr);
-    if (ret < 0) {
-        qDebug() << "[AudioDecoder] swr_init(out) failed";
-        return {};
-    }
-    return swrCtxOut;
-}
-
 std::optional<CodecFormat> AudioDecoder::createContext(int audioIndex)
 {
     if(formatContext_){
@@ -140,18 +117,14 @@ std::optional<CodecFormat> AudioDecoder::createContext(int audioIndex)
 
 void AudioDecoder::decoder()
 {
-    qDebug() << "FFmpeg version:" << av_version_info();
-
-    // 1) Входной SwrContext: декодер -> FLTP (planar float, 2 канала)
-    SwrContext *swrCtxIn{};
-//    AVChannelLayout out_layout = AV_CHANNEL_LAYOUT_STEREO;
-
+//    qDebug() << "FFmpeg version:" << av_version_info();
     AVChannelLayout out_layout;
     av_channel_layout_default(&out_layout, 2); // 2 канала = стерео
     AVChannelLayout in_layout;
     av_channel_layout_default(&in_layout, context_.codec->ch_layout.nb_channels);
 
-    auto ret = swr_alloc_set_opts2(&swrCtxIn,
+    SwrContext* temp{};
+    auto ret = swr_alloc_set_opts2(&temp,
                                    &out_layout,
                                    AV_SAMPLE_FMT_FLTP,
                                    context_.codec->sample_rate,
@@ -159,19 +132,18 @@ void AudioDecoder::decoder()
                                    context_.codec->sample_fmt,
                                    context_.codec->sample_rate,
                                    0, nullptr);
-    if (ret < 0 || !swrCtxIn) {
+    if (ret < 0 || !temp) {
         qDebug() << "[AudioDecoder] swr_alloc_set_opts2(in) failed";
         return;
     }
-    if (swr_init(swrCtxIn) < 0) {
+    SwrContextPtr swrCtxIn(std::exchange(temp, nullptr));
+    if (swr_init(swrCtxIn.get()) < 0) {
         qDebug() << "[AudioDecoder] swr_init(in) failed";
-        swr_free(&swrCtxIn);
         return;
     }
 
     // 2) Выходной SwrContext: FLTP -> S16
-    SwrContext *swrCtxOut{};
-    ret = swr_alloc_set_opts2(&swrCtxOut,
+    ret = swr_alloc_set_opts2(&temp,
                               &out_layout,
                               AV_SAMPLE_FMT_S16,
                               context_.codec->sample_rate,
@@ -179,15 +151,13 @@ void AudioDecoder::decoder()
                               AV_SAMPLE_FMT_FLTP,
                               context_.codec->sample_rate,
                               0, nullptr);
-    if (ret < 0 || !swrCtxOut) {
+    if (ret < 0 || !temp) {
         qDebug() << "[AudioDecoder] swr_alloc_set_opts2(out) failed";
-        swr_free(&swrCtxIn);
         return;
     }
-    if (swr_init(swrCtxOut) < 0) {
+    SwrContextPtr swrCtxOut(std::exchange(temp, nullptr));
+    if (swr_init(swrCtxOut.get()) < 0) {
         qDebug() << "[AudioDecoder] swr_init(out) failed";
-        swr_free(&swrCtxIn);
-        swr_free(&swrCtxOut);
         return;
     }
 
@@ -233,7 +203,7 @@ void AudioDecoder::decoder()
 
         while (avcodec_receive_frame(context_.codec, frame.get()) == 0 && !stopRequested_) {
             // 3) декодер -> FLTP
-            int outSamples = swr_get_out_samples(swrCtxIn, frame->nb_samples);
+            int outSamples = swr_get_out_samples(swrCtxIn.get(), frame->nb_samples);
             fltFrame.unref();
             fltFrame->format = AV_SAMPLE_FMT_FLTP;
             fltFrame->sample_rate = context_.codec->sample_rate;
@@ -241,7 +211,7 @@ void AudioDecoder::decoder()
             fltFrame->nb_samples = outSamples;
             av_frame_get_buffer(fltFrame.get(), 0);
 
-            int converted = swr_convert(swrCtxIn, fltFrame->data, outSamples,
+            int converted = swr_convert(swrCtxIn.get(), fltFrame->data, outSamples,
                                         (const uint8_t**)frame->extended_data, frame->nb_samples);
             if (converted < 0) {
                 char errbuf[AV_ERROR_MAX_STRING_SIZE];
@@ -249,6 +219,8 @@ void AudioDecoder::decoder()
                 qDebug() << "swr_convert failed:" << errbuf;
                 continue;
             }
+
+            soundAmplification(fltFrame);
 
             if (frame->pts * av_q2d(timeBase) < seekTargetSec_) {
                 continue;
@@ -275,12 +247,12 @@ void AudioDecoder::decoder()
                 };
                 size_t retrieved = rbProcessor.retrieve(outputData, avail);
 
-                int outSamples2 = swr_get_out_samples(swrCtxOut, retrieved);
+                int outSamples2 = swr_get_out_samples(swrCtxOut.get(), retrieved);
                 int bufferSize = av_samples_get_buffer_size(nullptr, 2, outSamples2,
                                                              AV_SAMPLE_FMT_S16, 1);
                 QByteArray pcm(bufferSize, 0);
                 uint8_t *outBuf = reinterpret_cast<uint8_t*>(pcm.data());
-                int converted = swr_convert(swrCtxOut, &outBuf, outSamples2,
+                int converted = swr_convert(swrCtxOut.get(), &outBuf, outSamples2,
                                             (const uint8_t**)filteredFrame->data,
                                             retrieved);
                 if (converted < 0) {
@@ -308,6 +280,39 @@ void AudioDecoder::decoder()
     }
 
     qDebug() << "[AudioDecoder] завершён";
-    swr_free(&swrCtxIn);
-    swr_free(&swrCtxOut);
+}
+
+void AudioDecoder::soundAmplification(Frame &fltFrame)
+{
+    float smoothBoost = 1.0f;
+
+    float peak = 0.f;
+    for (int ch = 0; ch < 2; ++ch) {
+        float* p = reinterpret_cast<float*>(fltFrame->data[ch]);
+        for (int i = 0; i < fltFrame->nb_samples; ++i){
+            peak = std::max(peak, std::fabs(p[i]));
+        }
+    }
+
+    float targetBoost = 1.0f;
+    if (peak >= 0.005f && peak > 1e-6f) {
+        targetBoost = std::min(0.8f / peak, 20.0f);
+    }
+    // сглаживание: плавно подходим к targetBoost
+    const float smooth = 0.85f;  // 0.7–0.95: меньше — быстрее реакция, больше — плавнее
+    smoothBoost = smooth * smoothBoost + (1.f - smooth) * targetBoost;
+
+    for (int ch = 0; ch < 2; ++ch) {
+        float* p = reinterpret_cast<float*>(fltFrame->data[ch]);
+        for (int i = 0; i < fltFrame->nb_samples; ++i) {
+            float s = p[i] * smoothBoost;
+            if (s > 0.95f){
+                s = 0.95f;
+            }
+            if (s < -0.95f){
+                s = -0.95f;
+            }
+            p[i] = s;
+        }
+    }
 }

@@ -9,6 +9,7 @@ extern "C" {
 #include <libavformat/avformat.h>
 #include <libavcodec/avcodec.h>
 #include <libswscale/swscale.h>
+#include <libswresample/swresample.h>
 }
 
 #include <QThread>
@@ -130,6 +131,29 @@ struct SwsDeleter {
 };
 
 using SwsContextPtr = std::unique_ptr<SwsContext, SwsDeleter>;
+
+
+
+struct SwrDeleter {
+    void operator()(SwrContext* ctx) const noexcept {
+        if (ctx) {
+            swr_free(&ctx);
+        }
+    }
+};
+
+using SwrContextPtr = std::unique_ptr<SwrContext, SwrDeleter>;
+
+
+
+struct AVFormatInputDeleter {
+    void operator()(AVFormatContext* ctx) const noexcept {
+        if (ctx) avformat_close_input(&ctx);
+    }
+};
+
+using AVFormatContextPtr = std::shared_ptr<AVFormatContext>;
+using AVFormatContextWeakPtr = std::weak_ptr<AVFormatContext>;
 
 
 
