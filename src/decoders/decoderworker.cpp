@@ -17,7 +17,10 @@ DecoderWorker::~DecoderWorker()
 std::optional<InfoVideo> DecoderWorker::open(const QString &filePath)
 {
     QByteArray pathBytes = filePath.toUtf8();
-    int ret = avformat_open_input(&pFormatCtx_, pathBytes.constData(), nullptr, nullptr);
+
+    AVFormatContext *temp{};
+
+    int ret = avformat_open_input(&temp, pathBytes.constData(), nullptr, nullptr);
     if (ret < 0) {
         char errbuf[AV_ERROR_MAX_STRING_SIZE];
         av_strerror(ret, errbuf, sizeof(errbuf));
@@ -25,8 +28,11 @@ std::optional<InfoVideo> DecoderWorker::open(const QString &filePath)
         qDebug() << tr("Не удалось открыть файл:") << filePath;
         return {};
     }
+    pFormatCtx_ = AVFormatContextPtr(temp, AVFormatInputDeleter{});
+
+
     // Получаем информацию о потоках
-    if (avformat_find_stream_info(pFormatCtx_, nullptr) < 0) {
+    if (avformat_find_stream_info(pFormatCtx_.get(), nullptr) < 0) {
         emit error("Не удалось получить информацию о потоках");
         finish();
         return {};
@@ -83,8 +89,8 @@ QImage DecoderWorker::extractCoverArt()
 
 std::optional<CodecFormat> DecoderWorker::createDecoders(VideoGLWidget *videoWidget)
 {
-    const auto videoIndex = av_find_best_stream(pFormatCtx_, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
-    const auto audioIndex = av_find_best_stream(pFormatCtx_, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
+    const auto videoIndex = av_find_best_stream(pFormatCtx_.get(), AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+    const auto audioIndex = av_find_best_stream(pFormatCtx_.get(), AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
 
     managerDecoder_ = std::make_unique<ManagerDecoder>(videoIndex, audioIndex);
     const auto info = managerDecoder_->createDecoders(pFormatCtx_, videoWidget);
@@ -116,9 +122,7 @@ void DecoderWorker::resume()
 void DecoderWorker::close()
 {
     managerDecoder_->close();
-    if(pFormatCtx_){
-        avformat_close_input(&pFormatCtx_);
-    }
+    pFormatCtx_.reset();
 }
 
 float DecoderWorker::volume() const
@@ -147,9 +151,7 @@ void DecoderWorker::stop()
     if(managerDecoder_){
         managerDecoder_->stop();
     }
-    if(pFormatCtx_){
-        avformat_close_input(&pFormatCtx_);
-    }
+    pFormatCtx_.reset();
 }
 
 void DecoderWorker::seek(double seconds)
@@ -180,7 +182,7 @@ void DecoderWorker::start()
             managerDecoder_->seekFlush(targetSec);
             // Перематываем все потоки к целевой позиции
             int64_t targetUs = static_cast<int64_t>(targetSec * AV_TIME_BASE);
-            int ret = av_seek_frame(pFormatCtx_, -1, targetUs, AVSEEK_FLAG_BACKWARD);
+            int ret = av_seek_frame(pFormatCtx_.get(), -1, targetUs, AVSEEK_FLAG_BACKWARD);
             if (ret < 0) {
                 qDebug() << "av_seek_frame failed:" << ret;
             }
@@ -193,7 +195,7 @@ void DecoderWorker::start()
             continue;
         }
 
-        int ret = av_read_frame(pFormatCtx_, packetPtr.get());
+        int ret = av_read_frame(pFormatCtx_.get(), packetPtr.get());
         if (ret < 0) {
 //            char errbuf[AV_ERROR_MAX_STRING_SIZE];
 //            av_strerror(ret, errbuf, sizeof(errbuf));

@@ -1,0 +1,122 @@
+/* ===== Базовые настройки окна ===== */
+QWidget {
+    background-color: #1e1e1e;
+    color: #e0e0e0;
+    font-family: "Segoe UI", "Roboto", sans-serif;
+    font-size: 13px;
+}
+
+/* ===== Обычная кнопка с текстом ===== */
+QPushButton {
+    background-color: #2d2d2d;
+    color: #e0e0e0;
+    border: 1px solid #3a3a3a;
+    border-radius: 6px;
+    padding: 8px 16px;
+    min-width: 10px;
+    min-height: 10px;
+    max-width: 10px;
+    max-height: 10px;
+}
+
+QPushButton:hover {
+    background-color: #3a3a3a;
+    border-color: #4a4a4a;
+}
+
+QPushButton:pressed {
+    background-color: #1a1a1a;
+    border-color: #2196F3;
+}
+
+QPushButton:disabled {
+    background-color: #252525;
+    color: #555;
+    border-color: #2d2d2d;
+}
+
+/* ===== Управления===== */
+QPushButton#playButton,
+QPushButton#nextButton,
+QPushButton#prevButton,
+QPushButton#seekBackButton,
+QPushButton#seekForwardButton,
+QPushButton#openFileButton,
+QPushButton#playlistButton {
+    background-color: #2a2a2a;
+    border: 1px solid #3a3a3a;
+    border-radius: 6px;
+    min-width: 32px;
+    min-height: 32px;
+    max-width: 32px;
+    max-height: 32px;
+    padding: 0;
+}
+
+QPushButton#playButton:hover,
+QPushButton#nextButton:hover,
+QPushButton#prevButton:hover,
+QPushButton#seekBackButton:hover,
+QPushButton#seekForwardButton:hover,
+QPushButton#openFileButton:hover,
+QPushButton#playlistButton:hover {
+    background-color: #3a3a3a;      /* светлее при наведении */
+    border-color: #4a4a4a;
+}
+
+QPushButton#playButton:pressed,
+QPushButton#nextButton:pressed,
+QPushButton#prevButton:pressed,
+QPushButton#seekBackButton:pressed,
+QPushButton#seekForwardButton:pressed,
+QPushButton#openFileButton:pressed,
+QPushButton#playlistButton:pressed {
+    background-color: #2196F3;      /* акцент при нажатии */
+    border-color: #2196F3;
+}
+
+/* ===== Плоские кнопки-иконки (громкость, настройки) ===== */
+QPushButton#iconButton {
+    background: transparent;
+    border: none;
+    border-radius: 4px;
+    padding: 4px;
+}
+
+QPushButton#iconButton:hover {
+    background-color: #2d2d2d;
+}
+
+QPushButton#iconButton:pressed {
+    background-color: #2196F3;
+}
+
+/* ===== Слайдер громкости / прогресса ===== */
+QSlider::groove:horizontal {
+    height: 4px;
+    background: #3a3a3a;
+    border-radius: 2px;
+}
+
+QSlider::sub-page:horizontal {
+    background: #2196F3;
+    border-radius: 2px;
+}
+
+QSlider::handle:horizontal {
+    background: #e0e0e0;
+    width: 14px;
+    height: 14px;
+    margin: -5px 0;
+    border-radius: 7px;
+}
+
+QSlider::handle:horizontal:hover {
+    background: #ffffff;
+}
+
+/* Опционально: активное состояние кнопки плейлиста (когда панель открыта) */
+QPushButton#playlistButton:checked {
+    background-color: #2196F3;
+    border-color: #2196F3;
+}

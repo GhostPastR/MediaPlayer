@@ -1,0 +1,14 @@
+<RCC>
+    <qresource prefix="/">
+        <file>style.qss</file>
+        <file>images/play.svg</file>
+        <file>images/seek_back10.svg</file>
+        <file>images/seek_forward10.svg</file>
+        <file>images/video_next.svg</file>
+        <file>images/video_prev.svg</file>
+        <file>images/open_file.svg</file>
+        <file>images/close_playlist.svg</file>
+        <file>images/open_playlist.svg</file>
+        <file>images/pause.svg</file>
+    </qresource>
+</RCC>

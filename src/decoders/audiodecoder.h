@@ -20,7 +20,7 @@ class AudioDecoder : public QThread, public PauseStopDecoder
 {
     Q_OBJECT
 public:
-    AudioDecoder(AVFormatContext *formatContext, std::shared_ptr<PacketQueue> queue,
+    AudioDecoder(AVFormatContextPtr formatContext, std::shared_ptr<PacketQueue> queue,
                  std::shared_ptr<MediaClock> mediaClock, std::shared_ptr<Barrier> barrier,
                  QObject *parent = nullptr);
     ~AudioDecoder();
@@ -45,7 +45,7 @@ protected:
     void run() override;
 
 private:
-    AVFormatContext *formatContext_{};
+    AVFormatContextPtr formatContext_;
     std::shared_ptr<PacketQueue> queue_;
     std::shared_ptr<MediaClock> mediaClock_;
     Context context_;

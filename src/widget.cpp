@@ -16,6 +16,7 @@
 constexpr int timeIntervalMSec = 100;
 constexpr int maxAudioVolume = 100;
 constexpr int stepTime = 10;
+const QSize sizeControlButton(32,32);
 
 
 const QString mediaFile = QObject::tr("Медиафайлы (*.mp4 *.avi *.mkv *.mov *.wmv *.flv *.mp3 *.wav *.flac *.aac *.ogg *.m4a);;"
@@ -51,12 +52,13 @@ Widget::~Widget()
 
 void Widget::init(const QStringList &listFile)
 {
-    layout_ = new QVBoxLayout;
-    videoWidget_ = new VideoGLWidget();
-    layout_->addWidget(videoWidget_);
-    ui->wVideo->setLayout(layout_);
+    layout_ = new QHBoxLayout(ui->wVideo);
+    videoWidget_ = new VideoGLWidget(ui->wVideo);
+    layout_->addWidget(videoWidget_, 1);
+    formPlayList_ = new FormPlayList(listFile, ui->wVideo);
+    layout_->addWidget(formPlayList_, 0);
 
-    formPlayList_ = new FormPlayList(listFile);
+    formPlayList_->hide();
     connect(formPlayList_, &FormPlayList::openFile, this, [this](const QString& file) {
         file_ = file;
         start();
@@ -68,6 +70,47 @@ void Widget::init(const QStringList &listFile)
     connect(ui->sliderTime, &SeekSlider::clickedAt, this, [this](int value) {
         isRewind_ = true;
         emit seekRequested(value);
+    });
+
+    ui->pbPlay->setObjectName("playButton");
+    ui->pbPlay->setIcon(QIcon(":/images/play.svg"));
+    ui->pbPlay->setIconSize(sizeControlButton);
+
+    ui->pbBackItem->setObjectName("prevButton");
+    ui->pbBackItem->setIcon(QIcon(":/images/video_prev.svg"));
+    ui->pbBackItem->setIconSize(sizeControlButton);
+
+    ui->pbNextItem->setObjectName("nextButton");
+    ui->pbNextItem->setIcon(QIcon(":/images/video_next.svg"));
+    ui->pbNextItem->setIconSize(sizeControlButton);
+
+    ui->pbBack->setObjectName("seekBackButton");
+    ui->pbBack->setIcon(QIcon(":/images/seek_back10.svg"));
+    ui->pbBack->setIconSize(sizeControlButton);
+
+    ui->pbNext->setObjectName("seekForwardButton");
+    ui->pbNext->setIcon(QIcon(":/images/seek_forward10.svg"));
+    ui->pbNext->setIconSize(sizeControlButton);
+
+    ui->pushButton->setObjectName("openFileButton");
+    ui->pushButton->setIcon(QIcon(":/images/open_file.svg"));
+    ui->pushButton->setIconSize(sizeControlButton);
+
+    ui->pbListFile->setObjectName("openFileButton");
+    ui->pbListFile->setIcon(QIcon(":/images/open_playlist.svg"));
+    ui->pbListFile->setIconSize(sizeControlButton);
+    ui->pbListFile->setCheckable(true);
+
+    connect(ui->pbListFile, &QPushButton::toggled, this, [this](bool checked) {
+        if (checked) {
+            // Панель открыта → показываем иконку «закрыть»
+            ui->pbListFile->setIcon(QIcon(":/images/open_playlist.svg"));
+            formPlayList_->show();
+        } else {
+            // Панель закрыта → показываем иконку «открыть»
+            ui->pbListFile->setIcon(QIcon(":/images/close_playlist.svg"));
+            formPlayList_->hide();
+        }
     });
 }
 
@@ -147,6 +190,7 @@ void Widget::start()
         timer_->start();
     }
     isPaused_ = false;
+    playOnStop(true);
     videoWidget_->setCoverArt(decoder_->extractCoverArt());
     decodeThread_->start();
 }
@@ -206,18 +250,7 @@ void Widget::on_pushButton_clicked()
 
 void Widget::on_pbPlay_clicked()
 {
-    if(decoder_){
-        ui->pbPlay->setText(isPaused_ ? tr("Pause") : tr("Play"));
-        if (isPaused_) {
-            qDebug() << "Resume";
-            decoder_->resume();
-        } else {
-            qDebug() << "Pause";
-            decoder_->pause();
-        }
-        sys::preventSleep(isPaused_);
-        isPaused_ = !isPaused_;
-    }
+    playOnStop(std::exchange(isPaused_,!isPaused_));
 }
 
 void Widget::onPositionChanged(int seconds)
@@ -275,11 +308,6 @@ void Widget::on_pbNext_clicked()
     ui->sliderTime->setValue(time);
 }
 
-void Widget::on_pbListFile_clicked()
-{
-    formPlayList_->show();
-}
-
 void Widget::openVideo()
 {
     QString fileName = QFileDialog::getOpenFileName(this, textTitle,
@@ -300,11 +328,19 @@ void Widget::closeVideo()
     timer_.reset();
 }
 
-void Widget::closeEvent(QCloseEvent *event) {
-    if (formPlayList_) {
-        formPlayList_->close();
+void Widget::playOnStop(bool flag)
+{
+    if(decoder_){
+        ui->pbPlay->setIcon(flag ? QIcon(":/images/play.svg") : QIcon(":/images/pause.svg"));
+        sys::preventSleep(flag);
+        if (flag) {
+            qDebug() << "Resume";
+            decoder_->resume();
+        } else {
+            qDebug() << "Pause";
+            decoder_->pause();
+        }
     }
-    QWidget::closeEvent(event);
 }
 
 void Widget::on_pbNextItem_clicked()

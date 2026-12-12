@@ -10,7 +10,7 @@ static constexpr GLfloat Quad[] = {-1.f,-1.f, 1.f,-1.f, 1.f,1.f, -1.f,1.f};
 
 VideoGLWidget::VideoGLWidget(QWidget* parent) : QOpenGLWidget(parent)
 {
-
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 }
 
 VideoGLWidget::~VideoGLWidget()

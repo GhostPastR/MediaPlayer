@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <defs>
+    <linearGradient id="gradFwd" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4FACFE"/>
+      <stop offset="100%" stop-color="#00F2FE"/>
+    </linearGradient>
+  </defs>
+  <!-- Дуга -->
+  <path d="M78 50 A28 28 0 1 0 68 71" 
+        fill="none" stroke="url(#gradFwd)" stroke-width="8" stroke-linecap="round"/>
+  <!-- Наконечник -->
+  <path d="M78 50 L86 38 L70 36 Z" 
+        fill="url(#gradFwd)" stroke="url(#gradFwd)" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Цифра "1" -->
+  <path d="M42 44 L46 41 L46 62 L42 62 L42 44 Z" fill="url(#gradFwd)"/>
+  <!-- Цифра "0" -->
+  <path d="M58 41 C53 41 51 46 51 51.5 C51 57 53 62 58 62 C63 62 65 57 65 51.5 C65 46 63 41 58 41 Z
+           M58 45 C60.5 45 61 48 61 51.5 C61 55 60.5 58 58 58 C55.5 58 55 55 55 51.5 C55 48 55.5 45 58 45 Z" 
+        fill="url(#gradFwd)" fill-rule="evenodd"/>
+</svg>

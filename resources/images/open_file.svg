@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <defs>
+    <linearGradient id="gradOpen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4FACFE"/>
+      <stop offset="100%" stop-color="#00F2FE"/>
+    </linearGradient>
+  </defs>
+  <!-- Язычок (задний слой) -->
+  <path d="M16 32 Q16 22 24 22 L42 22 L48 32 L80 32 Q84 32 84 38 L84 44 L16 44 Z"
+        fill="url(#gradOpen)"/>
+  <!-- Корпус (передний слой) -->
+  <path d="M16 42 L84 42 Q86 42 85 47 L81 76 Q80 82 74 82 L26 82 Q20 82 19 76 L15 47 Q14 42 16 42 Z"
+        fill="url(#gradOpen)" stroke="url(#gradOpen)" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Плюс по центру корпуса (центр корпуса ~ (50, 63)) -->
+  <path d="M47 53 L53 53 L53 60 L60 60 L60 66 L53 66 L53 73 L47 73 L47 66 L40 66 L40 60 L47 60 Z"
+        fill="#1E1E1E"/>
+</svg>

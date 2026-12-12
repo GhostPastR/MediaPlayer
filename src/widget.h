@@ -14,7 +14,7 @@ QT_END_NAMESPACE
 class DecoderWorker;
 class FormPlayList;
 class VideoGLWidget;
-class QVBoxLayout;
+class QHBoxLayout;
 
 using TimerPtr = std::unique_ptr<QTimer>;
 
@@ -44,7 +44,6 @@ private slots:
     void on_audioVolume_sliderMoved(int position);
     void on_pbBack_clicked();
     void on_pbNext_clicked();
-    void on_pbListFile_clicked();
     void on_pbNextItem_clicked();
     void on_pbBackItem_clicked();
 
@@ -64,10 +63,10 @@ private:
     VideoGLWidget *videoWidget_{};
     QPointer<FormPlayList> formPlayList_;
 
-    QVBoxLayout *layout_{};
+    QHBoxLayout *layout_{};
 
     void openVideo();
     void closeVideo();
-    void closeEvent(QCloseEvent *event);
+    void playOnStop(bool flag);
 };
 #endif // WIDGET_H

@@ -21,7 +21,7 @@ class VideoDecoder : public QThread, public PauseStopDecoder
     Q_OBJECT
 
 public:
-    VideoDecoder(AVFormatContext *formatContext, VideoGLWidget *videoWidget,
+    VideoDecoder(AVFormatContextPtr formatContext, VideoGLWidget *videoWidget,
                  std::shared_ptr<PacketQueue> queue, std::shared_ptr<MediaClock> mediaClock,
                  std::shared_ptr<Barrier> barrier, QObject *parent = nullptr);
     ~VideoDecoder();
@@ -43,7 +43,7 @@ protected:
     void run() override;
 
 private:
-    AVFormatContext *formatContext_{};
+    AVFormatContextPtr formatContext_{};
     VideoGLWidget *videoWidget_{};
     std::shared_ptr<PacketQueue> queue_;
     Context context_;

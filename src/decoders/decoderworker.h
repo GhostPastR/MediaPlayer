@@ -46,7 +46,7 @@ signals:
     void positionChanged(int seconds);
 
 private:
-    AVFormatContext *pFormatCtx_{};
+    AVFormatContextPtr pFormatCtx_;
     std::unique_ptr<ManagerDecoder> managerDecoder_;
 
     std::atomic<bool> seekRequested_{};

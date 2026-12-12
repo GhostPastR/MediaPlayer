@@ -7,7 +7,7 @@
 
 #include <QDebug>
 
-AudioDecoder::AudioDecoder(AVFormatContext *formatContext, std::shared_ptr<PacketQueue> queue,
+AudioDecoder::AudioDecoder(AVFormatContextPtr formatContext, std::shared_ptr<PacketQueue> queue,
                            std::shared_ptr<MediaClock> mediaClock, std::shared_ptr<Barrier> barrier,
                            QObject *parent) : QThread(parent)
 {

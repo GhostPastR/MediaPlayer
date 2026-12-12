@@ -41,7 +41,7 @@ int ManagerDecoder::getAudioIndex() const
     return audioIndex_;
 }
 
-std::optional<CodecFormat> ManagerDecoder::createDecoders(AVFormatContext *formatContext,
+std::optional<CodecFormat> ManagerDecoder::createDecoders(AVFormatContextPtr formatContext,
                                                           VideoGLWidget *videoWidget)
 {
     videoQueue_ = std::make_shared<PacketQueue>(countPacket);

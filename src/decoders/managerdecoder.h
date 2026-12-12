@@ -26,7 +26,7 @@ public:
     int getVideoIndex() const;
     int getAudioIndex() const;
 
-    std::optional<CodecFormat> createDecoders(AVFormatContext *formatContext,
+    std::optional<CodecFormat> createDecoders(AVFormatContextPtr formatContext,
                                               VideoGLWidget *videoWidget);
 
     bool start();

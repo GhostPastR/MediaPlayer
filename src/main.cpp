@@ -46,13 +46,23 @@ void myMessageHandler(QtMsgType type, const QMessageLogContext &context, const Q
     out.flush(); // Важно: сбрасываем буфер, чтобы сообщения появлялись сразу
 }
 
+QString loadQSS() {
+    QFile file(":/style.qss"); // Двоеточие в начале — это путь в ресурсах
+    if (!file.open(QFile::ReadOnly)) {
+        return "";
+    }
+    return QString::fromUtf8(file.readAll());
+}
+
+
 
 int main(int argc, char *argv[])
 {
     sys::loadLibraryDebug();
 
     QApplication a(argc, argv);
-    qInstallMessageHandler(myMessageHandler);
+    a.setStyleSheet(loadQSS());
+//    qInstallMessageHandler(myMessageHandler);
     QStringList args = a.arguments();
     Widget w;
     w.init(args.mid(1));

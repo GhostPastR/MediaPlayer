@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <defs>
+    <linearGradient id="gradPrev" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4FACFE"/>
+      <stop offset="100%" stop-color="#00F2FE"/>
+    </linearGradient>
+  </defs>
+  <!-- Вертикальная черта слева -->
+  <rect x="18" y="26" width="9" height="48" rx="4" fill="url(#gradPrev)"/>
+  <!-- Левый треугольник (указывает влево) -->
+  <path d="M70 26 Q74 24 74 29 L74 71 Q74 76 70 74 L42 53 Q38 50 42 47 Z"
+        fill="url(#gradPrev)" stroke="url(#gradPrev)" stroke-width="6" stroke-linejoin="round"/>
+  <!-- Правый треугольник -->
+  <path d="M92 26 Q96 24 96 29 L96 71 Q96 76 92 74 L64 53 Q60 50 64 47 Z"
+        fill="url(#gradPrev)" stroke="url(#gradPrev)" stroke-width="6" stroke-linejoin="round"/>
+</svg>

@@ -148,12 +148,13 @@ using SwrContextPtr = std::unique_ptr<SwrContext, SwrDeleter>;
 
 struct AVFormatInputDeleter {
     void operator()(AVFormatContext* ctx) const noexcept {
-        if (ctx) avformat_close_input(&ctx);
+        if (ctx){
+            avformat_close_input(&ctx);
+        }
     }
 };
 
 using AVFormatContextPtr = std::shared_ptr<AVFormatContext>;
-using AVFormatContextWeakPtr = std::weak_ptr<AVFormatContext>;
 
 
 

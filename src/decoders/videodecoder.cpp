@@ -8,7 +8,7 @@
 
 constexpr int countPacket = 10;
 
-VideoDecoder::VideoDecoder(AVFormatContext *formatContext, VideoGLWidget *videoWidget,
+VideoDecoder::VideoDecoder(AVFormatContextPtr formatContext, VideoGLWidget *videoWidget,
                            std::shared_ptr<PacketQueue> queue,
                            std::shared_ptr<MediaClock> mediaClock,
                            std::shared_ptr<Barrier> barrier, QObject *parent) : QThread(parent)

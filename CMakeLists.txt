@@ -59,7 +59,8 @@ add_executable(MediaPlayer
     submodule/miniaudio/miniaudio.c
     submodule/rubberband-default/single/RubberBandSingle.cpp
 
-    icon/app.rc
+    resources/app.rc
+    resources/resources.qrc
 )
 
 target_compile_options(MediaPlayer PRIVATE
