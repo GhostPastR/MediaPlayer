@@ -139,62 +139,16 @@
          </spacer>
         </item>
         <item>
-         <widget class="QComboBox" name="cbSpeedVideo">
-          <property name="minimumSize">
-           <size>
-            <width>50</width>
-            <height>0</height>
-           </size>
+         <widget class="QToolButton" name="settingsButton">
+          <property name="text">
+           <string/>
           </property>
-          <property name="currentIndex">
-           <number>1</number>
-          </property>
-          <item>
-           <property name="text">
-            <string>x0.5</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>x1</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>x1.5</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>x2</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>x2.5</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>x3</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>x3.5</string>
-           </property>
-          </item>
-          <item>
-           <property name="text">
-            <string>x4</string>
-           </property>
-          </item>
          </widget>
         </item>
         <item>
-         <widget class="QPushButton" name="pushButton_2">
+         <widget class="QPushButton" name="pbSound">
           <property name="text">
-           <string>PushButton</string>
+           <string/>
           </property>
          </widget>
         </item>

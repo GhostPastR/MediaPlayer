@@ -64,7 +64,6 @@ void FormPlayList::on_playListWidget_itemDoubleClicked(QListWidgetItem *item)
 {
     indexPlay_ = ui->playListWidget->row(item);
     emit openFile(item->text());
-    hide();
 }
 
 void FormPlayList::copyPlayList(const QStringList &playList)
@@ -99,7 +98,8 @@ void FormPlayList::remove(int index)
     delete ui->playListWidget->takeItem(index);
     if (indexPlay_ > index) {
         --indexPlay_;
-    } else if (indexPlay_ >= playList_.size()) {
+    }
+    else if (indexPlay_ >= playList_.size()) {
         indexPlay_ = playList_.size() - 1;
     }
 }

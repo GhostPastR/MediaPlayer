@@ -40,7 +40,6 @@ private slots:
     void on_pbPlay_clicked();
     void onPositionChanged(int seconds);
     void on_sliderTime_sliderMoved(int position);
-    void on_cbSpeedVideo_currentIndexChanged(int index);
     void on_audioVolume_sliderMoved(int position);
     void on_pbBack_clicked();
     void on_pbNext_clicked();
@@ -54,6 +53,7 @@ private:
     bool isRewind_{};
     int durationVideo_{};
     double speedVideo_ = 1;
+    int volumeAudio_{};
     QString file_;
 
     QThreadPtr decodeThread_;

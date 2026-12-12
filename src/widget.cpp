@@ -5,6 +5,9 @@
 #include <QFileDialog>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QMenu>
+#include <QWidgetAction>
+#include <QCheckBox>
 
 #include "gui/videoglwidget.h"
 #include "formplaylist.h"
@@ -17,6 +20,7 @@ constexpr int timeIntervalMSec = 100;
 constexpr int maxAudioVolume = 100;
 constexpr int stepTime = 10;
 const QSize sizeControlButton(32,32);
+const QSize sizeToolButton(28,28);
 
 
 const QString mediaFile = QObject::tr("Медиафайлы (*.mp4 *.avi *.mkv *.mov *.wmv *.flv *.mp3 *.wav *.flac *.aac *.ogg *.m4a);;"
@@ -100,18 +104,101 @@ void Widget::init(const QStringList &listFile)
     ui->pbListFile->setIcon(QIcon(":/images/open_playlist.svg"));
     ui->pbListFile->setIconSize(sizeControlButton);
     ui->pbListFile->setCheckable(true);
-
     connect(ui->pbListFile, &QPushButton::toggled, this, [this](bool checked) {
         if (checked) {
-            // Панель открыта → показываем иконку «закрыть»
-            ui->pbListFile->setIcon(QIcon(":/images/open_playlist.svg"));
+            ui->pbListFile->setIcon(QIcon(":/images/close_playlist.svg"));
             formPlayList_->show();
         } else {
-            // Панель закрыта → показываем иконку «открыть»
-            ui->pbListFile->setIcon(QIcon(":/images/close_playlist.svg"));
+            ui->pbListFile->setIcon(QIcon(":/images/open_playlist.svg"));
             formPlayList_->hide();
         }
     });
+
+    ui->pbSound->setObjectName("soundButton");
+    ui->pbSound->setIcon(QIcon(":/images/sound.svg"));
+    ui->pbSound->setIconSize(sizeControlButton);
+    ui->pbSound->setCheckable(true);
+    connect(ui->pbSound, &QPushButton::toggled, this, [this](bool checked) {
+        if (checked) {
+            volumeAudio_ = ui->audioVolume->value();
+            on_audioVolume_sliderMoved(0);
+            ui->audioVolume->setValue(0);
+            ui->pbSound->setIcon(QIcon(":/images/mute.svg"));
+        } else {
+            on_audioVolume_sliderMoved(volumeAudio_);
+            ui->audioVolume->setValue(volumeAudio_);
+            ui->pbSound->setIcon(QIcon(":/images/sound.svg"));
+        }
+    });
+
+
+    ui->settingsButton->setObjectName("settingsButton");
+    ui->settingsButton->setIcon(QIcon(":/images/settings.svg"));
+    ui->settingsButton->setIconSize(sizeToolButton);
+    ui->settingsButton->setPopupMode(QToolButton::InstantPopup);
+
+    QMenu *menu = new QMenu(ui->settingsButton);
+
+    // --- Подменю «Скорость» ---
+    QMenu *speedMenu = menu->addMenu("Скорость");
+    QActionGroup *speedGroup = new QActionGroup(this);
+    speedGroup->setExclusive(true);
+
+    struct SpeedItem { const char *label; double value; };
+    const QList<SpeedItem> speeds = {
+        {"0.5×", 0.5}, {"1.0×", 1.0},
+        {"1.5×", 1.5}, {"2.0×", 2.0},
+        {"2.5×", 2.5}, {"3.0×", 3.0},
+        {"3.5×", 3.5}, {"4.0×", 4.0},
+    };
+
+    for (const auto &s : speeds) {
+        QAction *a = speedMenu->addAction(QString::fromUtf8(s.label));
+        a->setCheckable(true);
+        a->setData(s.value);
+        speedGroup->addAction(a);
+        if (qFuzzyCompare(s.value, 1.0))
+            a->setChecked(true);   // текущая скорость по умолчанию
+    }
+
+    connect(speedGroup, &QActionGroup::triggered, this, [this](QAction *a) {
+        double speed = a->data().toDouble();
+        speedVideo_ = speed;
+        if(decoder_){
+            decoder_->setSpeed(speedVideo_, ui->sliderTime->value());
+        }
+    });
+
+    menu->addSeparator();
+//    menu->addAction("Субтитры");         // если есть
+
+    // --- Флажок «Соотношение сторон» ---
+    QWidgetAction *wa = new QWidgetAction(menu);
+    QCheckBox *check = new QCheckBox("Сохранять соотношение сторон");
+    check->setLayoutDirection(Qt::RightToLeft);   // текст слева, флажок справа
+    check->setChecked(true);
+    check->setCursor(Qt::PointingHandCursor);     // опционально: курсор-рука
+
+    wa->setDefaultWidget(check);
+    menu->addAction(wa);
+
+    connect(check, &QCheckBox::toggled, this, [this](bool enabled) {
+        // Пример: переключение режима у QVideoWidget / QGraphicsVideoItem
+        // Если используете QVideoWidget — он сам сохраняет пропорции,
+        // а этот флаг может управлять обрезкой/вписыванием.
+        if (enabled) {
+            // включить сохранение пропорций
+            // например: videoWidget->setAspectRatioMode(Qt::KeepAspectRatio);
+        } else {
+            // растянуть на весь виджет
+            // videoWidget->setAspectRatioMode(Qt::IgnoreAspectRatio);
+        }
+    });
+
+    menu->addSeparator();
+    menu->addAction("Горячие клавиши");
+
+    ui->settingsButton->setMenu(menu);
 }
 
 void Widget::start()
@@ -145,6 +232,7 @@ void Widget::start()
     qDebug() << "Duration = " << info->duration_sec;
     qDebug() << "Count = " << info->count_stream;
 
+    ui->sliderTime->setValue(0);
     ui->sliderTime->setMaximum(durationVideo_);
 
     // Соединяем сигналы
@@ -271,19 +359,10 @@ void Widget::on_sliderTime_sliderMoved(int position)
     ui->lbCurrent->setText(timeConvert(position));
 }
 
-void Widget::on_cbSpeedVideo_currentIndexChanged(int index)
-{  
-    speedVideo_ = (index + 1) * 0.5;
-    if(decoder_){
-        decoder_->setSpeed(speedVideo_, ui->sliderTime->value());
-    }
-}
-
 void Widget::on_audioVolume_sliderMoved(int position)
 {
     if(decoder_){
         auto volume = static_cast<float>(position) / maxAudioVolume;
-        qDebug() << volume;
         decoder_->setVolume(volume);
     }
 }
