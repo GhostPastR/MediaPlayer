@@ -25,6 +25,8 @@ public:
                  QObject *parent = nullptr);
     ~AudioDecoder();
 
+    void setDetectMediaType(int detectMediaType);
+
     void pause();
     void resume();
 
@@ -56,6 +58,8 @@ private:
 
     std::unique_ptr<AudioDevice> audioDevice_;
     std::shared_ptr<Barrier> barrier_;
+
+    int detectMediaType_{2};
 
     void decoder();
     void soundAmplification(Frame &fltFrame);

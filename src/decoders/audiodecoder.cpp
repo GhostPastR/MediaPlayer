@@ -3,6 +3,8 @@
 #include "struct/mediaclock.h"
 #include "struct/barrier.h"
 #include "device/audiodevice.h"
+#include "device/processordelegate.h"
+
 #include "device/rubberbandprocessor.h"
 
 #include <QDebug>
@@ -22,6 +24,11 @@ AudioDecoder::~AudioDecoder()
     if(context_.codec){
         avcodec_free_context(&context_.codec);
     }
+}
+
+void AudioDecoder::setDetectMediaType(int detectMediaType)
+{
+    detectMediaType_ = detectMediaType;
 }
 
 void AudioDecoder::pause()
@@ -117,7 +124,6 @@ std::optional<CodecFormat> AudioDecoder::createContext(int audioIndex)
 
 void AudioDecoder::decoder()
 {
-//    qDebug() << "FFmpeg version:" << av_version_info();
     AVChannelLayout out_layout;
     av_channel_layout_default(&out_layout, 2); // 2 канала = стерео
     AVChannelLayout in_layout;
@@ -160,9 +166,9 @@ void AudioDecoder::decoder()
         qDebug() << "[AudioDecoder] swr_init(out) failed";
         return;
     }
-
-    RubberBandProcessor rbProcessor(context_.codec->sample_rate, 2);
-    rbProcessor.setSpeed(speed_.load());
+    auto type = (detectMediaType_ == 0) ? ProcessorType::RubberBand : ProcessorType::Sonic;
+    ProcessorDelegate pd(type, context_.codec->sample_rate, 2);
+    pd.setSpeed(speed_.load());
 
     audioDevice_ = std::make_unique<AudioDevice>(context_.codec->sample_rate);
 
@@ -177,8 +183,7 @@ void AudioDecoder::decoder()
         barrier_->arrive_and_wait(0);
         if (flushRequested_.exchange(false)) {
             avcodec_flush_buffers(context_.codec);
-            rbProcessor.reset(context_.codec->sample_rate, 2);
-            rbProcessor.setSpeed(speed_.load());
+            pd.setSpeed(speed_.load());
             outputSamplesWritten = 0;
             if(audioDevice_){
                 audioDevice_->clearPcmRb();
@@ -226,14 +231,14 @@ void AudioDecoder::decoder()
                 continue;
             }
 
-            rbProcessor.setSpeed(speed_.load());
+            pd.setSpeed(speed_.load());
             const float* inputData[2] = {
                 reinterpret_cast<const float*>(fltFrame->data[0]),
                 reinterpret_cast<const float*>(fltFrame->data[1])
             };
-            rbProcessor.process(inputData, fltFrame->nb_samples);
+            pd.process(inputData, fltFrame->nb_samples);
 
-            int avail = rbProcessor.available();
+            int avail = pd.available();
             while (avail > 0) {
                 filteredFrame.unref();
                 filteredFrame->format = AV_SAMPLE_FMT_FLTP;
@@ -245,7 +250,7 @@ void AudioDecoder::decoder()
                     reinterpret_cast<float*>(filteredFrame->data[0]),
                     reinterpret_cast<float*>(filteredFrame->data[1])
                 };
-                size_t retrieved = rbProcessor.retrieve(outputData, avail);
+                size_t retrieved = pd.retrieve(outputData, avail);
 
                 int outSamples2 = swr_get_out_samples(swrCtxOut.get(), retrieved);
                 int bufferSize = av_samples_get_buffer_size(nullptr, 2, outSamples2,
@@ -273,7 +278,7 @@ void AudioDecoder::decoder()
                                         - audioDevice_->bufferedFrames()) / context_.codec->sample_rate;
                     mediaClock_->setAudioTime(seekTargetSec_ + speed_.load() * audioTime);
                 }
-                avail = rbProcessor.available();
+                avail = pd.available();
             }
             frame.unref();
         }

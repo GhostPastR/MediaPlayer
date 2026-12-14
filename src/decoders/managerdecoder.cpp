@@ -42,7 +42,7 @@ int ManagerDecoder::getAudioIndex() const
 }
 
 std::optional<CodecFormat> ManagerDecoder::createDecoders(AVFormatContextPtr formatContext,
-                                                          VideoGLWidget *videoWidget)
+                                                          VideoGLWidget *videoWidget, int detectMediaType)
 {
     videoQueue_ = std::make_shared<PacketQueue>(countPacket);
     audioQueue_ = std::make_shared<PacketQueue>(countPacket);
@@ -55,6 +55,7 @@ std::optional<CodecFormat> ManagerDecoder::createDecoders(AVFormatContextPtr for
         qDebug() << "Error create video context";
     }
     audioDecoder_ = new AudioDecoder(formatContext, audioQueue_, mediaClock_, barrier_);
+    audioDecoder_->setDetectMediaType(detectMediaType);
     return audioDecoder_->createContext(audioIndex_);
 }
 

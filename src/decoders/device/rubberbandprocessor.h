@@ -2,9 +2,10 @@
 #define RUBBERBANDPROCESSOR_H
 
 #include <memory>
+#include "iprocessor.h"
 #include <RubberBandStretcher.h>
 
-class RubberBandProcessor
+class RubberBandProcessor : public IProcessor
 {
 public:
     RubberBandProcessor(int sampleRate, int channels);
@@ -15,13 +16,11 @@ public:
     RubberBandProcessor(const RubberBandProcessor&) = delete;
     RubberBandProcessor& operator=(const RubberBandProcessor&) = delete;
 
-    void setSpeed(double speed);
-    void process(const float* const* input, size_t numSamples);
-    int available() const;
-    size_t retrieve(float* const* output, size_t numSamples);
-    int getStartDelay() const;
-
-    void reset(int sampleRate, int channels);
+    void setSpeed(double speed) override;
+    void process(const float* const* input, size_t numSamples) override;
+    int available() const override;
+    size_t retrieve(float* const* output, size_t numSamples) override;
+    void reset(int sampleRate, int channels) override;
 
 private:
     std::unique_ptr<RubberBand::RubberBandStretcher> stretcher_;

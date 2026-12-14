@@ -39,8 +39,13 @@ add_executable(MediaPlayer
     src/decoders/managerdecoder.h
     src/decoders/device/audiodevice.cpp
     src/decoders/device/audiodevice.h
+    src/decoders/device/iprocessor.h
     src/decoders/device/rubberbandprocessor.cpp
     src/decoders/device/rubberbandprocessor.h
+    src/decoders/device/sonicprocessor.cpp
+    src/decoders/device/sonicprocessor.h
+    src/decoders/device/processordelegate.cpp
+    src/decoders/device/processordelegate.h
 
     src/gui/model_playlist/struct_model.h
     src/gui/model_playlist/playlistmodel.cpp
@@ -110,6 +115,10 @@ target_link_libraries(MediaPlayer PRIVATE
 
 set(RUBBERBAND_ROOT "submodule/rubberband-default")
 target_include_directories(MediaPlayer PRIVATE "${RUBBERBAND_ROOT}/rubberband")
+
+add_library(sonic_lib STATIC submodule/sonic/sonic.c)
+target_include_directories(MediaPlayer PRIVATE submodule/sonic)
+target_link_libraries(MediaPlayer PRIVATE sonic_lib)
 
 set_target_properties(MediaPlayer PROPERTIES
     WIN32_EXECUTABLE $<IF:$<CONFIG:Debug>,FALSE,TRUE>

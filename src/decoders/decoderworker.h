@@ -55,6 +55,7 @@ private:
     std::atomic<double> seekTarget_{};
 
     int coverStreamIndex_{-1};
+    int detectMediaType_{-1};
 
     void finish();
 };

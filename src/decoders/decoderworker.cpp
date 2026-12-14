@@ -68,6 +68,8 @@ std::optional<InfoVideo> DecoderWorker::open(const QString &filePath)
     info.duration_sec = pFormatCtx_->duration / AV_TIME_BASE;
     info.count_stream = pFormatCtx_->nb_streams;
 
+    bool hasAudio{};
+    bool hasVideo{};
     for (unsigned int i = 0; i < pFormatCtx_->nb_streams; i++) {
         AVStream *stream = pFormatCtx_->streams[i];
         AVCodecParameters *codecpar = stream->codecpar;
@@ -76,16 +78,19 @@ std::optional<InfoVideo> DecoderWorker::open(const QString &filePath)
             continue;
         }
         if(codecpar->codec_type == AVMEDIA_TYPE_VIDEO){
+            hasVideo = true;
             info.videoCodec = avcodec_get_name(codecpar->codec_id);
             info.width = codecpar->width;
             info.height = codecpar->height;
         }
         else if(codecpar->codec_type == AVMEDIA_TYPE_AUDIO){
+            hasAudio = true;
             info.audioCodec = avcodec_get_name(codecpar->codec_id);
             info.channels = codecpar->ch_layout.nb_channels;
             info.sample_rate = codecpar->sample_rate;
         }
     }
+    detectMediaType_ = (hasAudio && hasVideo) ? 2 : hasAudio ? 0 : 1;
     return info;
 }
 
@@ -119,7 +124,7 @@ std::optional<CodecFormat> DecoderWorker::createDecoders(VideoGLWidget *videoWid
     const auto audioIndex = av_find_best_stream(pFormatCtx_.get(), AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
 
     managerDecoder_ = std::make_unique<ManagerDecoder>(videoIndex, audioIndex);
-    const auto info = managerDecoder_->createDecoders(pFormatCtx_, videoWidget);
+    const auto info = managerDecoder_->createDecoders(pFormatCtx_, videoWidget, detectMediaType_);
     if(managerDecoder_->getVideoDecoder()){
         connect(managerDecoder_->getVideoDecoder(), &VideoDecoder::frameReady, this,
                 &DecoderWorker::frameReady, Qt::DirectConnection);

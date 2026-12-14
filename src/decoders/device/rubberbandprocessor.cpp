@@ -32,11 +32,6 @@ size_t RubberBandProcessor::retrieve(float* const* output, size_t numSamples)
     return stretcher_->retrieve(output, numSamples);
 }
 
-int RubberBandProcessor::getStartDelay() const
-{
-    return stretcher_->getStartDelay();
-}
-
 void RubberBandProcessor::reset(int sampleRate, int channels)
 {
     int options = RubberBand::RubberBandStretcher::OptionProcessRealTime
