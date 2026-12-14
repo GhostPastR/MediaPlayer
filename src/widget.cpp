@@ -200,10 +200,10 @@ void Widget::init(const QStringList &listFile)
 
     connect(check, &QCheckBox::toggled, this, [this](bool enabled) {
         if (enabled) {
-            videoWidget_->setAspectMode(VideoGLWidget::AspectMode::Letterbox);
+            videoWidget_->setAspectMode(AspectMode::Letterbox);
         }
         else {
-            videoWidget_->setAspectMode(VideoGLWidget::AspectMode::Stretch);
+            videoWidget_->setAspectMode(AspectMode::Stretch);
         }
     });
 
