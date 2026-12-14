@@ -42,6 +42,16 @@ add_executable(MediaPlayer
     src/decoders/device/rubberbandprocessor.cpp
     src/decoders/device/rubberbandprocessor.h
 
+    src/gui/model_playlist/struct_model.h
+    src/gui/model_playlist/playlistmodel.cpp
+    src/gui/model_playlist/playlistmodel.h
+    src/gui/model_playlist/removebuttondelegate.cpp
+    src/gui/model_playlist/removebuttondelegate.h
+    src/gui/model_playlist/fullrowdropstyle.cpp
+    src/gui/model_playlist/fullrowdropstyle.h
+    src/gui/model_playlist/playingrowdelegate.cpp
+    src/gui/model_playlist/playingrowdelegate.h
+
     src/gui/seekslider.cpp
     src/gui/seekslider.h
     src/gui/videoglwidget.cpp

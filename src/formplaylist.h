@@ -2,8 +2,11 @@
 #define FORMPLAYLIST_H
 
 #include <QWidget>
+#include "gui/model_playlist/struct_model.h"
 
-class QListWidgetItem;
+class RemoveButtonDelegate;
+class PlayingRowDelegate;
+class PlaylistModel;
 
 namespace Ui {
 class FormPlayList;
@@ -14,31 +17,33 @@ class FormPlayList : public QWidget
     Q_OBJECT
 
 public:
-    explicit FormPlayList(const QStringList &playList, QWidget *parent = nullptr);
+    FormPlayList(const std::vector<PlaylistItem> &playList, QWidget *parent = nullptr);
     ~FormPlayList();
 
     void priorItem();
     bool nextItem();
 
-    void copyPlayList(const QStringList &playList);
-    void addPlayList();
+    void addPlayList(const QStringList &playList);
 
 signals:
     void openFile(const QString &file);
 
+protected:
+    bool eventFilter(QObject *obj, QEvent *ev) override;
+
 private slots:
     void on_pbAdd_clicked();
-    void on_pbDelete_clicked();
-    void on_playListWidget_itemDoubleClicked(QListWidgetItem *item);
 
 private:
     Ui::FormPlayList *ui;
 
-    int indexPlay_{};
-    QStringList playList_;
+    PlaylistModel* model_{};
+    RemoveButtonDelegate *removeDelegate_{};
+    PlayingRowDelegate *playingRowDelegate_{};
+    int pressedRow_{-1};
+    bool pressedOnRemove_{};
 
-    void addPlayList(const QStringList &playList);
-    void remove(int index);
+    void init(const std::vector<PlaylistItem> &playList);
 };
 
 #endif // FORMPLAYLIST_H

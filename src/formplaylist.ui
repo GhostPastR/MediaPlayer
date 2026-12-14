@@ -7,16 +7,13 @@
     <x>0</x>
     <y>0</y>
     <width>387</width>
-    <height>396</height>
+    <height>481</height>
    </rect>
   </property>
   <property name="windowTitle">
    <string>Form</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
-   <item>
-    <widget class="QListWidget" name="playListWidget"/>
-   </item>
    <item>
     <layout class="QHBoxLayout" name="horizontalLayout">
      <item>
@@ -35,18 +32,21 @@
      <item>
       <widget class="QPushButton" name="pbAdd">
        <property name="text">
-        <string>Добавить</string>
+        <string/>
        </property>
       </widget>
      </item>
      <item>
-      <widget class="QPushButton" name="pbDelete">
+      <widget class="QPushButton" name="pbClear">
        <property name="text">
-        <string>Удалить</string>
+        <string/>
        </property>
       </widget>
      </item>
     </layout>
+   </item>
+   <item>
+    <widget class="QTableView" name="tvPlayList"/>
    </item>
   </layout>
  </widget>

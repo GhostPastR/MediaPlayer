@@ -94,6 +94,33 @@ QPushButton#iconButton:pressed {
     background-color: #2196F3;
 }
 
+
+
+QPushButton#addFilesButton,
+QPushButton#clearPlayList {
+    background-color: #2a2a2a;
+    border: 1px solid #3a3a3a;
+    border-radius: 4px;
+    padding: 2px;
+    min-width: 16px;
+    min-height: 16px;
+    max-width: 16px;
+    max-height: 16px;
+}
+
+QPushButton#addFilesButton:hover,
+QPushButton#clearPlayList:hover {
+    background-color: #3a3a3a;
+    border-color: #4a4a4a;
+}
+
+QPushButton#addFilesButton:pressed,
+QPushButton#clearPlayList:pressed {
+    background-color: #2196F3;
+    border-color: #2196F3;
+}
+
+
 /* ===== Слайдер громкости / прогресса ===== */
 QSlider::groove:horizontal {
     height: 4px;
@@ -183,3 +210,43 @@ QCheckBox:hover {
     background: #3a3a3a;
     border-radius: 3px;
 }
+
+
+
+QTableView {
+    background-color: #1e1e1e;
+    alternate-background-color: #232323;
+    color: #e0e0e0;
+    border: 1px solid #3a3a3a;
+    border-radius: 6px;
+    gridline-color: transparent;
+    selection-background-color: #2196F3;
+    selection-color: #ffffff;
+    outline: none;
+}
+
+QHeaderView::section {
+    background-color: #2a2a2a;
+    color: #b0b0b0;
+    border: none;
+    border-bottom: 1px solid #3a3a3a;
+    padding: 4px 8px;
+}
+
+QTableView::item:selected {
+    background-color: rgba(33, 150, 243, 80);   /* полупрозрачный синий */
+    color: #ffffff;
+}
+
+QTableView::item {
+    padding: 4px 8px;
+    border: none;
+    outline: none;
+}
+
+QTableView::item:focus {
+    border: none;
+    outline: none;
+}
+
+

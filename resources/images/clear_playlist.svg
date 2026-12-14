@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <defs>
+    <linearGradient id="gradTrash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4FACFE"/>
+      <stop offset="100%" stop-color="#00F2FE"/>
+    </linearGradient>
+  </defs>
+  <!-- Крышка корзины -->
+  <rect x="24" y="26" width="52" height="6" rx="3" fill="url(#gradTrash)"/>
+  <!-- Ручка крышки -->
+  <rect x="40" y="18" width="20" height="6" rx="3" fill="url(#gradTrash)"/>
+  <!-- Корпус корзины (трапеция) -->
+  <path d="M30 36 L70 36 L66 78 Q65 84 59 84 L41 84 Q35 84 34 78 Z"
+        fill="url(#gradTrash)" stroke="url(#gradTrash)" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Вертикальные полосы (рёбра) — вырезаны цветом фона (замените на цвет кнопки) -->
+  <rect x="42" y="44" width="4" height="30" rx="2" fill="#2a2a2a"/>
+  <rect x="54" y="44" width="4" height="30" rx="2" fill="#2a2a2a"/>
+</svg>

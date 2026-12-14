@@ -14,6 +14,32 @@ DecoderWorker::~DecoderWorker()
     stop();
 }
 
+std::optional<double> DecoderWorker::durationVideo(const QString &filePath)
+{
+    QByteArray pathBytes = filePath.toUtf8();
+    AVFormatContext* fmt_ctx = nullptr;
+    if (avformat_open_input(&fmt_ctx, pathBytes.constData(), nullptr, nullptr) != 0) {
+        qDebug() << "Не удалось открыть файл";
+        return {};
+    }
+
+    if (avformat_find_stream_info(fmt_ctx, nullptr) < 0) {
+        avformat_close_input(&fmt_ctx);
+        qDebug() << "Не удалось получить информацию о потоках";
+        return {};
+    }
+
+    int64_t duration_us;
+    if (fmt_ctx->duration == AV_NOPTS_VALUE) {
+        duration_us = 0;
+    }
+    else{
+        duration_us = fmt_ctx->duration / AV_TIME_BASE;
+    }
+    avformat_close_input(&fmt_ctx);
+    return duration_us;
+}
+
 std::optional<InfoVideo> DecoderWorker::open(const QString &filePath)
 {
     QByteArray pathBytes = filePath.toUtf8();

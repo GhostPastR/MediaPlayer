@@ -8,6 +8,7 @@
 #include <QMenu>
 #include <QWidgetAction>
 #include <QCheckBox>
+#include <QSplitter>
 
 #include "gui/videoglwidget.h"
 #include "formplaylist.h"
@@ -56,11 +57,26 @@ Widget::~Widget()
 
 void Widget::init(const QStringList &listFile)
 {
-    layout_ = new QHBoxLayout(ui->wVideo);
+    std::vector<PlaylistItem> playList;
+    for(const auto &i : listFile){
+        auto duration = DecoderWorker::durationVideo(i);
+        if(duration.has_value()){
+            PlaylistItem item;
+            item.url = QUrl(i);
+            item.title = item.url.fileName();
+            item.duration = QTime(0, 0).addSecs(duration.value());
+            playList.push_back(std::move(item));
+        }
+    }
+
+    QSplitter *splitter = new QSplitter(Qt::Horizontal, this);
     videoWidget_ = new VideoGLWidget(ui->wVideo);
-    layout_->addWidget(videoWidget_, 1);
-    formPlayList_ = new FormPlayList(listFile, ui->wVideo);
-    layout_->addWidget(formPlayList_, 0);
+    formPlayList_ = new FormPlayList(playList, ui->wVideo);
+    splitter->addWidget(videoWidget_);
+    splitter->addWidget(formPlayList_);
+    splitter->setSizes({800,200});
+    layout_ = new QHBoxLayout(ui->wVideo);
+    layout_->addWidget(splitter);
 
     formPlayList_->hide();
     connect(formPlayList_, &FormPlayList::openFile, this, [this](const QString& file) {
@@ -183,15 +199,11 @@ void Widget::init(const QStringList &listFile)
     menu->addAction(wa);
 
     connect(check, &QCheckBox::toggled, this, [this](bool enabled) {
-        // Пример: переключение режима у QVideoWidget / QGraphicsVideoItem
-        // Если используете QVideoWidget — он сам сохраняет пропорции,
-        // а этот флаг может управлять обрезкой/вписыванием.
         if (enabled) {
-            // включить сохранение пропорций
-            // например: videoWidget->setAspectRatioMode(Qt::KeepAspectRatio);
-        } else {
-            // растянуть на весь виджет
-            // videoWidget->setAspectRatioMode(Qt::IgnoreAspectRatio);
+            videoWidget_->setAspectMode(VideoGLWidget::AspectMode::Letterbox);
+        }
+        else {
+            videoWidget_->setAspectMode(VideoGLWidget::AspectMode::Stretch);
         }
     });
 
@@ -321,11 +333,6 @@ bool Widget::eventFilter(QObject *watched, QEvent *event)
             on_pushButton_clicked();
             return true;
         }
-
-        if((keyEvent->key() == Qt::Key_F2) && !keyEvent->isAutoRepeat()){
-            formPlayList_->addPlayList();
-            return true;
-        }
     }
     return QWidget::eventFilter(watched, event);
 }
@@ -395,9 +402,7 @@ void Widget::openVideo()
         qDebug() << "Файл не выбран";
         return;
     }
-    file_ = fileName;
-    formPlayList_->copyPlayList({file_});
-    start();
+    formPlayList_->addPlayList({fileName});
 }
 
 void Widget::closeVideo()
@@ -410,7 +415,7 @@ void Widget::closeVideo()
 void Widget::playOnStop(bool flag)
 {
     if(decoder_){
-        ui->pbPlay->setIcon(flag ? QIcon(":/images/play.svg") : QIcon(":/images/pause.svg"));
+        ui->pbPlay->setIcon(flag ? QIcon(":/images/pause.svg") : QIcon(":/images/play.svg"));
         sys::preventSleep(flag);
         if (flag) {
             qDebug() << "Resume";

@@ -19,6 +19,8 @@ public:
     explicit DecoderWorker(QObject *parent = nullptr);
     ~DecoderWorker();
 
+    static std::optional<double> durationVideo(const QString &filePath);
+
     std::optional<InfoVideo> open(const QString &filePath);
     QImage extractCoverArt();
     std::optional<CodecFormat> createDecoders(VideoGLWidget *videoWidget);
