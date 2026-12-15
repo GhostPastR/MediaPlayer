@@ -183,6 +183,7 @@ void AudioDecoder::decoder()
         barrier_->arrive_and_wait(0);
         if (flushRequested_.exchange(false)) {
             avcodec_flush_buffers(context_.codec);
+            pd.reset();
             pd.setSpeed(speed_.load());
             outputSamplesWritten = 0;
             if(audioDevice_){

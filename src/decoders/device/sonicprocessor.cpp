@@ -80,6 +80,14 @@ void SonicProcessor::reset(int sampleRate, int channels)
     totalOutputSamples_ = 0;
 }
 
+void SonicProcessor::reset()
+{
+    totalInputSamples_ = 0;
+    totalOutputSamples_ = 0;
+    initialOffsetSamples_ = 0;
+    offsetInitialized_ = false;
+}
+
 double SonicProcessor::getDriftMs()
 {
     if (sampleRate_ <= 0){

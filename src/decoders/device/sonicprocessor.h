@@ -18,6 +18,7 @@ public:
     int available() const override;
     size_t retrieve(float* const* output, size_t numSamples) override;
     void reset(int sampleRate, int channels) override;
+    void reset() override;
     double getDriftMs() override;
 
 private:

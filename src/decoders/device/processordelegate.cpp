@@ -55,6 +55,13 @@ void ProcessorDelegate::reset(int sampleRate, int channels)
     }
 }
 
+void ProcessorDelegate::reset()
+{
+    if (processor_){
+        processor_->reset();
+    }
+}
+
 double ProcessorDelegate::getDriftMs()
 {
     return processor_ ? processor_->getDriftMs() : 0;
