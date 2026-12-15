@@ -274,9 +274,12 @@ void AudioDecoder::decoder()
                 outputSamplesWritten += retrieved;
 
                 if (mediaClock_) {
+                    auto drift = pd.getDriftMs();
+                    double driftSec = drift / 1000.0; // drift в мс → секунды
                     const double audioTime = (static_cast<double>(outputSamplesWritten)
                                         - audioDevice_->bufferedFrames()) / context_.codec->sample_rate;
-                    mediaClock_->setAudioTime(seekTargetSec_ + speed_.load() * audioTime);
+                    double correctedAudioTime = audioTime - driftSec;
+                    mediaClock_->setAudioTime(seekTargetSec_ + speed_.load() * correctedAudioTime);
                 }
                 avail = pd.available();
             }

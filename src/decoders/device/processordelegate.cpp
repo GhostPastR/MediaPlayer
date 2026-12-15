@@ -54,3 +54,8 @@ void ProcessorDelegate::reset(int sampleRate, int channels)
         processor_ = createProcessor(currentType_, sampleRate, channels);
     }
 }
+
+double ProcessorDelegate::getDriftMs()
+{
+    return processor_ ? processor_->getDriftMs() : 0;
+}

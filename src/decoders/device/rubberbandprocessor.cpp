@@ -40,5 +40,10 @@ void RubberBandProcessor::reset(int sampleRate, int channels)
                 | RubberBand::RubberBandStretcher::OptionPitchHighQuality
                 | RubberBand::RubberBandStretcher::OptionWindowLong;
     stretcher_ = std::make_unique<RubberBand::RubberBandStretcher>(
-        sampleRate, channels, options, 1.0, 1.0);
+                sampleRate, channels, options, 1.0, 1.0);
+}
+
+double RubberBandProcessor::getDriftMs()
+{
+    return 0.0;
 }
