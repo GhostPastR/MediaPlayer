@@ -28,7 +28,7 @@ private:
 
     std::chrono::steady_clock::time_point endTime_{};
     std::chrono::steady_clock::time_point pausedAt_{};
-    bool paused_ = false;
+    bool paused_{};
 };
 
 #endif // MEDIACLOCK_H

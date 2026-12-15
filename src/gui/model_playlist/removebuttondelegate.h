@@ -16,6 +16,6 @@ signals:
     void repaintNeeded();
 
 private:
-    mutable int pressedRow_ = -1;
+    mutable int pressedRow_{-1};
 };
 #endif // REMOVEBUTTONDELEGATE_H

@@ -2,12 +2,12 @@
 
 #include <cstdio>
 #include <cmath>
+#include <vector>
 
 SonicProcessor::SonicProcessor(int sampleRate, int channels)
     : channels_(channels)
 {
     sampleRate_ = sampleRate;
-    // Создание потока Sonic
     stream_ = sonicCreateStream(sampleRate, channels);
 }
 
@@ -35,17 +35,15 @@ void SonicProcessor::process(const float* const* input, size_t numSamples)
     // Sonic не принимает напрямую массив указателей на несколько каналов
     // Нужно сначала объединить данные каналов в один непрерывный буфер (чередование)
     // Предполагая, что input[0] — левый канал, input[1] — правый канал (или моно)
-    float* interleaved = new float[numSamples * channels_];
+    std::vector<float> interleaved(numSamples * channels_);
     for (size_t i = 0; i < numSamples; ++i){
         for (int ch = 0; ch < channels_; ++ch){
             interleaved[i * channels_ + ch] = input[ch][i];
         }
     }
 
-    sonicWriteFloatToStream(stream_, interleaved, static_cast<int>(numSamples));
+    sonicWriteFloatToStream(stream_, interleaved.data(), static_cast<int>(numSamples));
     totalInputSamples_ += static_cast<int64_t>(numSamples);
-
-    delete[] interleaved;
 }
 
 int SonicProcessor::available() const
@@ -56,8 +54,8 @@ int SonicProcessor::available() const
 size_t SonicProcessor::retrieve(float* const* output, size_t numSamples)
 {
     // Сначала читаем из Sonic в буфер с чередованием
-    float* interleaved = new float[numSamples * channels_];
-    int samplesRead = sonicReadFloatFromStream(stream_, interleaved, static_cast<int>(numSamples));
+    std::vector<float> interleaved(numSamples * channels_);
+    int samplesRead = sonicReadFloatFromStream(stream_, interleaved.data(), static_cast<int>(numSamples));
 
     // Затем разделяем по каналам в выходной массив
     for (size_t i = 0; i < samplesRead; ++i) {
@@ -67,8 +65,6 @@ size_t SonicProcessor::retrieve(float* const* output, size_t numSamples)
     }
 
     totalOutputSamples_ += samplesRead;
-
-    delete[] interleaved;
     return static_cast<size_t>(samplesRead);
 }
 

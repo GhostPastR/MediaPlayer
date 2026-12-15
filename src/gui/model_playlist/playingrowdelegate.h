@@ -23,7 +23,7 @@ private slots:
 private:
     QTimer *timer_{};
     QAbstractItemView *view_{};
-    int playingRow_ = -1;
+    int playingRow_{-1};
     mutable int offset_ = 0;
     QIcon speakerIcon_;
 };

@@ -17,12 +17,12 @@ public:
     void paint(QImage art, int width, int height, int devicePixelRatio);
 
 private:
-    GLuint artTex_ = 0;
-    int artW_ = 0;
-    int artH_ = 0;
+    GLuint artTex_{};
+    int artW_{};
+    int artH_{};
     QOpenGLShaderProgram artProg_;   // отдельная программа для арта
-    int artPos_ = -1;
-    int artTexLoc_ = -1;
+    int artPos_{-1};
+    int artTexLoc_{-1};
 };
 
 #endif // GLART_H

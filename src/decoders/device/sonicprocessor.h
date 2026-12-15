@@ -22,7 +22,7 @@ public:
 
 private:
     sonicStream stream_;
-    int channels_;
+    int channels_{};
 
     int sampleRate_{};              // нужен для расчёта порога
     double currentSpeed_{1.0};      // хранить текущую скорость

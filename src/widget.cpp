@@ -345,7 +345,7 @@ void Widget::on_pushButton_clicked()
 
 void Widget::on_pbPlay_clicked()
 {
-    playOnStop(std::exchange(isPaused_,!isPaused_));
+    playOnStop(std::exchange(isPaused_, !isPaused_));
 }
 
 void Widget::onPositionChanged(int seconds)
