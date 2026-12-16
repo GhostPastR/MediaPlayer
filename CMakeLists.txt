@@ -68,6 +68,13 @@ add_executable(MediaPlayer
     src/gui/videoglwidget.cpp
     src/gui/videoglwidget.h
 
+    src/controller/patternspeed.cpp
+    src/controller/patternspeed.h
+    src/controller/voicecontroller.cpp
+    src/controller/voicecontroller.h
+    src/controller/commandparser.cpp
+    src/controller/commandparser.h
+
     src/formplaylist.cpp
     src/formplaylist.h
     src/formplaylist.ui
@@ -126,13 +133,22 @@ add_library(sonic_lib STATIC submodule/sonic/sonic.c)
 target_include_directories(MediaPlayer PRIVATE submodule/sonic)
 target_link_libraries(MediaPlayer PRIVATE sonic_lib)
 
+target_include_directories(MediaPlayer PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libs/vosk/include")
+target_link_directories(MediaPlayer PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libs/vosk/lib")
+target_link_libraries(MediaPlayer PRIVATE libvosk)
+
 set_target_properties(MediaPlayer PROPERTIES
     WIN32_EXECUTABLE $<IF:$<CONFIG:Debug>,FALSE,TRUE>
 )
 
 add_compile_definitions(__STDC_CONSTANT_MACROS)
 
-
+add_custom_command(TARGET MediaPlayer POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/resources/commands.json"
+        "$<TARGET_FILE_DIR:MediaPlayer>/resources/commands.json"
+    COMMENT "Copying commands.json to output directory"
+)
 
 # Дистрибутив собираем только в Release
 if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")

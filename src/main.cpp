@@ -54,8 +54,6 @@ QString loadQSS() {
     return QString::fromUtf8(file.readAll());
 }
 
-
-
 int main(int argc, char *argv[])
 {
     sys::loadLibraryDebug();

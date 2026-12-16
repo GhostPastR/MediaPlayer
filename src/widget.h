@@ -6,6 +6,7 @@
 #include <QPointer>
 
 #include "decoders/decoderworker.h"
+#include "controller/commandparser.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class Widget; }
@@ -15,6 +16,8 @@ class DecoderWorker;
 class FormPlayList;
 class VideoGLWidget;
 class QHBoxLayout;
+class VoiceController;
+class QMenu;
 
 using TimerPtr = std::unique_ptr<QTimer>;
 
@@ -64,9 +67,15 @@ private:
     QPointer<FormPlayList> formPlayList_;
 
     QHBoxLayout *layout_{};
+    VoiceController *voiceController_{};
+    QMenu *speedMenu_{};
+
+    CommandParser parser_;
 
     void openVideo();
     void closeVideo();
     void playOnStop(bool flag);
+    void handleCommand(const QString &text);
+    void selectSpeedFromParam(double param);
 };
 #endif // WIDGET_H

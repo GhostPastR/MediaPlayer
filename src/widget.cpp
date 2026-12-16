@@ -13,6 +13,7 @@
 #include "gui/videoglwidget.h"
 #include "formplaylist.h"
 #include "system/system_function.h"
+#include "controller/voicecontroller.h"
 
 #include <QDebug>
 
@@ -46,6 +47,11 @@ Widget::Widget(QWidget *parent)
     setWindowTitle(title);
     qApp->installEventFilter(this);
     sys::preventSleep(true);
+    voiceController_ = new VoiceController("C:\\vosk-model-small-ru", this);
+    voiceController_->setCommand([this](const QString& text) {
+        handleCommand(text);
+    });
+    voiceController_->start();
 }
 
 Widget::~Widget()
@@ -57,6 +63,10 @@ Widget::~Widget()
 
 void Widget::init(const QStringList &listFile)
 {
+    if (!parser_.loadFromFile("resources/commands.json")) {
+        qWarning() << "Failed to load commands.json";
+    }
+
     std::vector<PlaylistItem> playList;
     for(const auto &i : listFile){
         auto duration = DecoderWorker::durationVideo(i);
@@ -140,7 +150,8 @@ void Widget::init(const QStringList &listFile)
             on_audioVolume_sliderMoved(0);
             ui->audioVolume->setValue(0);
             ui->pbSound->setIcon(QIcon(":/images/mute.svg"));
-        } else {
+        }
+        else {
             on_audioVolume_sliderMoved(volumeAudio_);
             ui->audioVolume->setValue(volumeAudio_);
             ui->pbSound->setIcon(QIcon(":/images/sound.svg"));
@@ -156,7 +167,7 @@ void Widget::init(const QStringList &listFile)
     QMenu *menu = new QMenu(ui->settingsButton);
 
     // --- Подменю «Скорость» ---
-    QMenu *speedMenu = menu->addMenu("Скорость");
+    speedMenu_ = menu->addMenu("Скорость");
     QActionGroup *speedGroup = new QActionGroup(this);
     speedGroup->setExclusive(true);
 
@@ -169,12 +180,13 @@ void Widget::init(const QStringList &listFile)
     };
 
     for (const auto &s : speeds) {
-        QAction *a = speedMenu->addAction(QString::fromUtf8(s.label));
+        QAction *a = speedMenu_->addAction(QString::fromUtf8(s.label));
         a->setCheckable(true);
         a->setData(s.value);
         speedGroup->addAction(a);
-        if (qFuzzyCompare(s.value, 1.0))
+        if (qFuzzyCompare(s.value, 1.0)){
             a->setChecked(true);   // текущая скорость по умолчанию
+        }
     }
 
     connect(speedGroup, &QActionGroup::triggered, this, [this](QAction *a) {
@@ -261,7 +273,7 @@ void Widget::start()
 
     decoder_->setSpeed(speedVideo_, -1);
 
-    ui->audioVolume->setValue(maxAudioVolume);
+    on_audioVolume_sliderMoved(maxAudioVolume);
 
     if(!timer_){
         timer_ = std::make_unique<QTimer>();
@@ -369,8 +381,15 @@ void Widget::on_sliderTime_sliderMoved(int position)
 void Widget::on_audioVolume_sliderMoved(int position)
 {
     if(decoder_){
+        qDebug() << position;
         auto volume = static_cast<float>(position) / maxAudioVolume;
         decoder_->setVolume(volume);
+    }
+    if (position == 0) {
+        ui->pbSound->setIcon(QIcon(":/images/mute.svg"));
+    }
+    else {
+        ui->pbSound->setIcon(QIcon(":/images/sound.svg"));
     }
 }
 
@@ -435,4 +454,92 @@ void Widget::on_pbNextItem_clicked()
 void Widget::on_pbBackItem_clicked()
 {
     formPlayList_->priorItem();
+}
+
+void Widget::selectSpeedFromParam(double param)
+{
+    for (QAction* act : speedMenu_->actions()) {
+        if (act->data().toDouble() == param) {
+            act->trigger();
+            break;
+        }
+    }
+}
+
+void Widget::handleCommand(const QString& text) {
+    auto res = parser_.parseWithParam(text.toStdString());
+
+    if (res.cmd == Command::Stop) {
+        qDebug() << "Command::Stop";
+        isPaused_ = true;
+        playOnStop(false);
+    }
+    else if (res.cmd == Command::Resume) {
+        qDebug() << "Command::Resume";
+        isPaused_ = false;
+        playOnStop(true);
+    }
+    else if (res.cmd == Command::VolumeUp) {
+        qDebug() << "Command::VolumeUp";
+        ui->audioVolume->setValue(ui->audioVolume->value() + maxAudioVolume * 0.1);
+        qDebug() << ui->audioVolume->value();
+        on_audioVolume_sliderMoved(ui->audioVolume->value());
+    }
+    else if (res.cmd == Command::VolumeDown) {
+        qDebug() << "Command::VolumeDown";
+        ui->audioVolume->setValue(ui->audioVolume->value() - maxAudioVolume * 0.1);
+        qDebug() << ui->audioVolume->value();
+        on_audioVolume_sliderMoved(ui->audioVolume->value());
+    }
+    else if (res.cmd == Command::Mute) {
+        emit ui->pbSound->toggled(true);
+    }
+    else if (res.cmd == Command::Unmute) {
+        emit ui->pbSound->toggled(false);
+    }
+    else if (res.cmd == Command::Next) {
+        qDebug() << "Command::Next";
+        on_pbNextItem_clicked();
+    }
+    else if (res.cmd == Command::Previous) {
+        qDebug() << "Command::Previous";
+        on_pbBackItem_clicked();
+    }
+    else if (res.cmd == Command::SeekForward) {
+        qDebug() << "Command::SeekForward";
+        on_pbNext_clicked();
+    }
+    else if (res.cmd == Command::SeekBackward) {
+        qDebug() << "Command::SeekBackward";
+        on_pbBack_clicked();
+    }
+    else if (res.cmd == Command::SeekForwardBy) {
+        // player->seek(player->position() + res.param);
+    }
+    else if (res.cmd == Command::SeekBackwardBy) {
+        // player->seek(player->position() - res.param);
+    }
+    else if (res.cmd == Command::SpeedUp) {
+        qDebug() << "Command::SpeedUp";
+        const auto speed = std::clamp(speedVideo_ + 0.5, 0.5, 4.0);
+        selectSpeedFromParam(speed);
+    }
+    else if (res.cmd == Command::SpeedDown) {
+        qDebug() << "Command::SpeedDown";
+        const auto speed = std::clamp(speedVideo_ - 0.5, 0.5, 4.0);
+        selectSpeedFromParam(speed);
+    }
+    else if (res.cmd == Command::SetSpeed) {
+        qDebug() << "Command::SetSpeed";
+        selectSpeedFromParam(res.param);
+    }
+    else if (res.cmd == Command::OpenPlaylist) {
+       emit ui->pbListFile->toggled(true);
+    }
+    else if (res.cmd == Command::ClosePlaylist) {
+       emit ui->pbListFile->toggled(false);
+    }
+    else {
+        qDebug() << "Command::None";
+    }
 }

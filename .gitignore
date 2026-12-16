@@ -58,6 +58,7 @@ compile_commands.json
 *.bak
 *.swp
 *.autosave
+vosk-model-small-ru/
 
 # User-specific files
 *.user
