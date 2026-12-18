@@ -58,6 +58,7 @@ private:
     double speedVideo_ = 1;
     int volumeAudio_{};
     QString file_;
+    bool isVoiceControl_{};
 
     QThreadPtr decodeThread_;
     DecoderWorkerPtr decoder_{};
@@ -67,7 +68,7 @@ private:
     QPointer<FormPlayList> formPlayList_;
 
     QHBoxLayout *layout_{};
-    VoiceController *voiceController_{};
+    std::unique_ptr<VoiceController> voiceController_;
     QMenu *speedMenu_{};
 
     CommandParser parser_;
@@ -77,5 +78,7 @@ private:
     void playOnStop(bool flag);
     void handleCommand(const QString &text);
     void selectSpeedFromParam(double param);
+    void showCommandHelp();
+    void showHotkeysHelp();
 };
 #endif // WIDGET_H

@@ -9,6 +9,11 @@
 #include <QWidgetAction>
 #include <QCheckBox>
 #include <QSplitter>
+#include <QTextBrowser>
+#include <QMessageBox>
+#include <QJsonDocument>
+#include <QJsonArray>
+#include <QJsonObject>
 
 #include "gui/videoglwidget.h"
 #include "formplaylist.h"
@@ -39,6 +44,27 @@ QString timeConvert(int seconds){
             .arg(seconds % 60, 2, 10, QChar('0'));
 }
 
+struct HotkeyInfo {
+    QString action;    // "Воспроизведение / Пауза"
+    QString shortcut;  // "Space"
+};
+
+QList<HotkeyInfo> hotkeys = {
+    {"Воспроизведение / Пауза", "Space"},
+    {"Перемотать вперёд 10 сек", "Right"},
+    {"Перемотать назад 10 сек", "Left"},
+    {"Увеличить громкость", "Up"},
+    {"Уменьшить громкость", "Down"},
+    {"Выключить звук", "M"},
+    {"Следующее видео", "N"},
+    {"Предыдущее видео", "P"},
+    {"Увеличить скорость", "+"},
+    {"Уменьшить скорость", "-"},
+    {"Развернуть на весь экран", "F"},
+    {"Свернуть окно", "Esc"},
+    {"Закрыть приложение", "Ctrl+Q"},
+};
+
 Widget::Widget(QWidget *parent)
     : QWidget(parent)
     , ui(new Ui::Widget)
@@ -47,11 +73,6 @@ Widget::Widget(QWidget *parent)
     setWindowTitle(title);
     qApp->installEventFilter(this);
     sys::preventSleep(true);
-    voiceController_ = new VoiceController("resources/models/vosk-model-small-ru", this);
-    voiceController_->setCommand([this](const QString& text) {
-        handleCommand(text);
-    });
-    voiceController_->start();
 }
 
 Widget::~Widget()
@@ -169,61 +190,97 @@ void Widget::init(const QStringList &listFile)
 
     QMenu *menu = new QMenu(ui->settingsButton);
 
+    QPixmap transparent(16, 16);
+    transparent.fill(Qt::transparent);
+    QIcon emptyIcon(transparent);
+
     // --- Подменю «Скорость» ---
-    speedMenu_ = menu->addMenu("Скорость");
-    QActionGroup *speedGroup = new QActionGroup(this);
-    speedGroup->setExclusive(true);
+    {
+        speedMenu_ = menu->addMenu("Скорость");
+        speedMenu_->setIcon(emptyIcon);
+        QActionGroup *speedGroup = new QActionGroup(this);
+        speedGroup->setExclusive(true);
 
-    struct SpeedItem { const char *label; double value; };
-    const QList<SpeedItem> speeds = {
-        {"0.5×", 0.5}, {"1.0×", 1.0},
-        {"1.5×", 1.5}, {"2.0×", 2.0},
-        {"2.5×", 2.5}, {"3.0×", 3.0},
-        {"3.5×", 3.5}, {"4.0×", 4.0},
-    };
+        struct SpeedItem { const char *label; double value; };
+        const QList<SpeedItem> speeds = {
+            {"0.5×", 0.5}, {"1.0×", 1.0},
+            {"1.5×", 1.5}, {"2.0×", 2.0},
+            {"2.5×", 2.5}, {"3.0×", 3.0},
+            {"3.5×", 3.5}, {"4.0×", 4.0},
+        };
 
-    for (const auto &s : speeds) {
-        QAction *a = speedMenu_->addAction(QString::fromUtf8(s.label));
-        a->setCheckable(true);
-        a->setData(s.value);
-        speedGroup->addAction(a);
-        if (qFuzzyCompare(s.value, 1.0)){
-            a->setChecked(true);   // текущая скорость по умолчанию
+        for (const auto &s : speeds) {
+            QAction *a = speedMenu_->addAction(QString::fromUtf8(s.label));
+            a->setCheckable(true);
+            a->setData(s.value);
+            speedGroup->addAction(a);
+            if (qFuzzyCompare(s.value, 1.0)){
+                a->setChecked(true);   // текущая скорость по умолчанию
+            }
         }
+
+        connect(speedGroup, &QActionGroup::triggered, this, [this](QAction *a) {
+            double speed = a->data().toDouble();
+            speedVideo_ = speed;
+            if(decoder_){
+                decoder_->setSpeed(speedVideo_, ui->sliderTime->value());
+            }
+        });
     }
-
-    connect(speedGroup, &QActionGroup::triggered, this, [this](QAction *a) {
-        double speed = a->data().toDouble();
-        speedVideo_ = speed;
-        if(decoder_){
-            decoder_->setSpeed(speedVideo_, ui->sliderTime->value());
-        }
-    });
 
     menu->addSeparator();
 //    menu->addAction("Субтитры");         // если есть
 
     // --- Флажок «Соотношение сторон» ---
-    QWidgetAction *wa = new QWidgetAction(menu);
-    QCheckBox *check = new QCheckBox("Сохранять соотношение сторон");
-    check->setLayoutDirection(Qt::RightToLeft);   // текст слева, флажок справа
-    check->setChecked(true);
-    check->setCursor(Qt::PointingHandCursor);     // опционально: курсор-рука
+    {
+        auto action = menu->addAction("Сохранять соотношение сторон");
+        action->setCheckable(true);
+        action->setChecked(true);
+        connect(action, &QAction::toggled, this, [this](bool checked) {
+            if (checked) {
+                videoWidget_->setAspectMode(AspectMode::Letterbox);
+            }
+            else {
+                videoWidget_->setAspectMode(AspectMode::Stretch);
+            }
+        });
+    }
 
-    wa->setDefaultWidget(check);
-    menu->addAction(wa);
-
-    connect(check, &QCheckBox::toggled, this, [this](bool enabled) {
-        if (enabled) {
-            videoWidget_->setAspectMode(AspectMode::Letterbox);
-        }
-        else {
-            videoWidget_->setAspectMode(AspectMode::Stretch);
-        }
-    });
-
+    {
+        auto action = menu->addAction("Вкл/Выкл Аудио команды");
+        action->setCheckable(true);
+        action->setChecked(false);
+        connect(action, &QAction::toggled, this, [this](bool checked) {
+            isVoiceControl_ = checked;
+            if(isVoiceControl_){
+                voiceController_.reset(new VoiceController("resources/models/vosk-model-small-ru"));
+                voiceController_->setCommand([this](const QString& text) {
+                    handleCommand(text);
+                });
+                voiceController_->start();
+            }
+            else{
+                voiceController_.reset();
+            }
+        });
+    }
     menu->addSeparator();
-    menu->addAction("Горячие клавиши");
+    {
+        auto helpMenu = menu->addMenu("Справка");
+        helpMenu->setIcon(emptyIcon);
+
+        {
+            auto action = helpMenu->addAction("Голосовые команды");
+            action->setIcon(emptyIcon);
+            connect(action, &QAction::triggered, this, &Widget::showCommandHelp);
+        }
+        {
+            auto action = helpMenu->addAction("Горячие клавиши");
+            connect(action, &QAction::triggered, this, &Widget::showHotkeysHelp);
+        }
+    }
+
+//    menu->addAction("Горячие клавиши");
 
     ui->settingsButton->setMenu(menu);
 }
@@ -562,9 +619,91 @@ void Widget::handleCommand(const QString& text) {
     }
     else if (res.cmd == Command::SetTime) {
         qDebug() << "Command::SetTime";
-        qDebug() << res.param;
+        isRewind_ = true;
+        emit seekRequested(res.param);
+        onPositionChanged(res.param);
     }
     else {
         qDebug() << "Command::None";
     }
+}
+
+void Widget::showCommandHelp()
+{
+    QFile file("resources/commands.json");
+    if (!file.open(QIODevice::ReadOnly)) {
+        QMessageBox::warning(this, "Ошибка", "Не удалось открыть commands.json");
+        return;
+    }
+
+    QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    QJsonArray arr = doc.object().value("commands").toArray();
+
+    QString html = "<h2>Голосовые команды</h2>";
+    html += "<table border='1' cellpadding='6' cellspacing='0' width='100%'>";
+    html += "<tr><th>Команда</th><th>Описание</th><th>Примеры</th></tr>";
+
+    for (const QJsonValue& v : arr) {
+        QJsonObject obj = v.toObject();
+        QString name = obj.value("command").toString();
+        QString desc = obj.value("description").toString();
+
+        QStringList examples;
+        for (const QJsonValue& e : obj.value("examples").toArray())
+            examples << e.toString();
+        if (examples.isEmpty()) {
+            for (const QJsonValue& p : obj.value("phrases").toArray())
+                examples << p.toString();
+        }
+
+        html += QString("<tr><td><b>%1</b></td><td>%2</td><td>%3</td></tr>")
+                    .arg(name, desc, examples.join(", "));
+    }
+
+    html += "</table>";
+
+    QDialog dialog(this);
+    dialog.setWindowTitle("Голосовые команды");
+    dialog.resize(700, 500);
+
+    QVBoxLayout* layout = new QVBoxLayout(&dialog);
+    QTextBrowser* browser = new QTextBrowser(&dialog);
+    browser->setHtml(html);
+    layout->addWidget(browser);
+
+    QPushButton* closeBtn = new QPushButton("Закрыть", &dialog);
+    connect(closeBtn, &QPushButton::clicked, &dialog, &QDialog::accept);
+    layout->addWidget(closeBtn, 0, Qt::AlignRight);
+
+    dialog.exec();
+}
+
+void Widget::showHotkeysHelp()
+{
+    QString html = "<h2>Горячие клавиши</h2>";
+    html += "<table border='1' cellpadding='6' cellspacing='0' width='100%'>";
+    html += "<tr><th>Действие</th><th>Клавиша</th></tr>";
+
+    // 👇 Ваш список hotkeys
+    for (const auto& hk : hotkeys) {
+        html += QString("<tr><td>%1</td><td><b>%2</b></td></tr>")
+                    .arg(hk.action, hk.shortcut);
+    }
+
+    html += "</table>";
+
+    QDialog dialog(this);
+    dialog.setWindowTitle("Горячие клавиши");
+    dialog.resize(600, 400);
+
+    QVBoxLayout* layout = new QVBoxLayout(&dialog);
+    QTextBrowser* browser = new QTextBrowser(&dialog);
+    browser->setHtml(html);
+    layout->addWidget(browser);
+
+    QPushButton* closeBtn = new QPushButton("Закрыть", &dialog);
+    connect(closeBtn, &QPushButton::clicked, &dialog, &QDialog::accept);
+    layout->addWidget(closeBtn, 0, Qt::AlignRight);
+
+    dialog.exec();
 }
