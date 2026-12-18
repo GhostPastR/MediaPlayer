@@ -41,8 +41,5 @@ void PatternSpeed::build()
         // Только слово «скорость» + число
         pattern = word_ + "?\\s*(\\d+(?:[.,]\\d+)?)";
     }
-    qDebug() << "111111111111111";
-    qDebug() << QString::fromStdString(pattern);
     std::swap(pattern, pattern_);
-    qDebug() << QString::fromStdString(pattern_);
 }

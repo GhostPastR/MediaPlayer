@@ -13,43 +13,6 @@
 
 #include <QDebug>
 
-static const std::unordered_map<std::string, std::string> kWordNumbers = {
-    // Целые
-    {"ноль", "0"}, {"нуль", "0"},
-    {"один", "1"}, {"одна", "1"}, {"одну", "1"},
-    {"два", "2"}, {"две", "2"}, {"двух", "2"},
-    {"три", "3"}, {"трёх", "3"}, {"трех", "3"},
-    {"четыре", "4"}, {"четырёх", "4"}, {"четырех", "4"},
-    {"пять", "5"}, {"пяти", "5"},
-    {"шесть", "6"}, {"шести", "6"},
-    {"семь", "7"}, {"семи", "7"},
-    {"восемь", "8"}, {"восьми", "8"},
-    {"девять", "9"}, {"девяти", "9"},
-    {"десять", "10"}, {"десяти", "10"},
-    {"одиннадцать", "11"}, {"двенадцать", "12"},
-    {"тринадцать", "13"}, {"четырнадцать", "14"},
-    {"пятнадцать", "15"}, {"шестнадцать", "16"},
-    {"семнадцать", "17"}, {"восемнадцать", "18"},
-    {"девятнадцать", "19"},
-    {"двадцать", "20"}, {"двадцати", "20"},
-    {"тридцать", "30"}, {"тридцати", "30"},
-    {"сорок", "40"}, {"сорока", "40"},
-    {"пятьдесят", "50"}, {"пятидесяти", "50"},
-    {"шестьдесят", "60"}, {"семьдесят", "70"},
-    {"восемьдесят", "80"}, {"девяносто", "90"},
-    {"сто", "100"},
-
-    // Половинные
-    {"полтора", "1.5"}, {"полторы", "1.5"}, {"полутора", "1.5"},
-    {"два с половиной", "2.5"}, {"две с половиной", "2.5"},
-    {"три с половиной", "3.5"}, {"трёх с половиной", "3.5"},
-    {"четыре с половиной", "4.5"},
-    {"пять с половиной", "5.5"},
-
-    // 0.5 — «половина», «пол»
-    {"половина", "0.5"}, {"пол", "0.5"}, {"полсекунды", "0.5"}
-};
-
 static Command commandFromString(const std::string& name) {
     static const std::unordered_map<std::string, Command> names = {
         {"Stop", Command::Stop},
@@ -65,41 +28,16 @@ static Command commandFromString(const std::string& name) {
         {"SpeedUp", Command::SpeedUp},
         {"SpeedDown", Command::SpeedDown},
         {"SetSpeed", Command::SetSpeed},
+        {"SetTime", Command::SetTime},
         {"OpenPlaylist", Command::OpenPlaylist},
-        {"ClosePlaylist", Command::ClosePlaylist}
+        {"ClosePlaylist", Command::ClosePlaylist},
+        {"MinimizeWindow", Command::MinimizeWindow},
+        {"RestoreWindow", Command::RestoreWindow},
+        {"MaximizeWindow", Command::MaximizeWindow},
+        {"CloseApp", Command::CloseApp}
     };
     auto it = names.find(name);
     return it != names.end() ? it->second : Command::None;
-}
-
-static std::string replaceWordNumbers(const std::string& text) {
-    // Сортируем ключи по убыванию длины
-    std::vector<std::string> keys;
-    keys.reserve(kWordNumbers.size());
-    for (const auto& [word, digit] : kWordNumbers){
-        keys.push_back(word);
-    }
-    std::sort(keys.begin(), keys.end(), [](const std::string& a, const std::string& b) {
-        return a.size() > b.size();
-    });
-
-    std::string result = text;
-    for (const std::string& word : keys) {
-        const std::string& digit = kWordNumbers.at(word);
-        size_t pos = 0;
-        while ((pos = result.find(word, pos)) != std::string::npos) {
-            bool leftOk = (pos == 0) || !std::isalpha(static_cast<unsigned char>(result[pos - 1]));
-            bool rightOk = (pos + word.size() == result.size()) ||
-                           !std::isalpha(static_cast<unsigned char>(result[pos + word.size()]));
-            if (leftOk && rightOk) {
-                result.replace(pos, word.size(), digit);
-                pos += digit.size();
-            } else {
-                pos += word.size();
-            }
-        }
-    }
-    return result;
 }
 
 bool CommandParser::loadFromFile(const std::string& path) {
@@ -150,6 +88,53 @@ bool CommandParser::loadFromFile(const std::string& path) {
             patternSpeed_.setData(wordSpeed, verbsSpeed);
             patternSpeed_.build();
         }
+        if (cmd == Command::SetTime) {
+            std::vector<std::string> verbsTime;
+            std::string word;
+            std::vector<std::string> extraWords;
+
+            QJsonArray verbs = cmdObj.value("verbs").toArray();
+            for (const QJsonValue& v : verbs) {
+                std::string verb = v.toString().toStdString();
+                std::transform(verb.begin(), verb.end(), verb.begin(),
+                               [](unsigned char c) { return std::tolower(c); });
+                verbsTime.push_back(verb);
+            }
+
+            word = cmdObj.value("word").toString().toStdString();
+            std::transform(word.begin(), word.end(), word.begin(),
+                           [](unsigned char c) { return std::tolower(c); });
+
+            QJsonArray extra = cmdObj.value("extraWords").toArray();
+            for (const QJsonValue& e : extra) {
+                std::string w = e.toString().toStdString();
+                std::transform(w.begin(), w.end(), w.begin(),
+                               [](unsigned char c) { return std::tolower(c); });
+                extraWords.push_back(w);
+            }
+
+            patternTime_.setData(word, extraWords, verbsTime);
+            patternTime_.build();
+        }
+    }
+    return true;
+}
+
+bool CommandParser::loadNumbersFromFile(const std::string& path) {
+    QFile file(QString::fromStdString(path));
+    if (!file.open(QIODevice::ReadOnly)) return false;
+
+    QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    if (!doc.isObject()) return false;
+
+    QJsonObject numbers = doc.object().value("numbers").toObject();
+    wordNumbers_.clear();
+    for (auto it = numbers.begin(); it != numbers.end(); ++it) {
+        std::string word = it.key().toStdString();
+        std::string digit = it.value().toString().toStdString();
+        std::transform(word.begin(), word.end(), word.begin(),
+                       [](unsigned char c) { return std::tolower(c); });
+        wordNumbers_[word] = digit;
     }
     return true;
 }
@@ -158,49 +143,9 @@ CommandParser::Result CommandParser::parseWithParam(const std::string& text) con
     std::string lower = text;
     std::transform(lower.begin(), lower.end(), lower.begin(),
                    [](unsigned char c) { return std::tolower(c); });
-qDebug() << "lower" << QString::fromStdString(lower);
     lower = replaceWordNumbers(lower);
-qDebug() << "+lower" << QString::fromStdString(lower);
+    qDebug() << "after replace:" << QString::fromStdString(lower);
 
-//    std::smatch m;
-
-//    // 1. Перемотка на N секунд: "перемотай вперёд на 30 секунд"
-//    static const std::regex seekRe(
-//        R"((перемотай|перемотать|промотай|промотать)\s+(вперёд|вперед|назад)\s+на\s+(\d+(?:[.,]\d+)?)\s*секунд)",
-//        std::regex::icase);
-//    if (std::regex_search(lower, m, seekRe)) {
-//        std::string num = m[3].str();
-//        std::replace(num.begin(), num.end(), ',', '.');
-//        double val = std::stod(num);
-//        bool forward = (m[2].str() == "вперёд" || m[2].str() == "вперед");
-//        return {forward ? Command::SeekForwardBy : Command::SeekBackwardBy, val};
-//    }
-
-//    // 2. Упрощённый вариант: "вперёд на 30 секунд"
-//    static const std::regex seekShortRe(
-//        R"((вперёд|вперед|назад)\s+на\s+(\d+(?:[.,]\d+)?)\s*секунд)",
-//        std::regex::icase);
-//    if (std::regex_search(lower, m, seekShortRe)) {
-//        std::string num = m[2].str();
-//        std::replace(num.begin(), num.end(), ',', '.');
-//        double val = std::stod(num);
-//        bool forward = (m[1].str() == "вперёд" || m[1].str() == "вперед");
-//        return {forward ? Command::SeekForwardBy : Command::SeekBackwardBy, val};
-//    }
-
-//    // 3. "на 30 секунд вперёд"
-//    static const std::regex seekPostRe(
-//        R"(на\s+(\d+(?:[.,]\d+)?)\s*секунд\s+(вперёд|вперед|назад))",
-//        std::regex::icase);
-//    if (std::regex_search(lower, m, seekPostRe)) {
-//        std::string num = m[1].str();
-//        std::replace(num.begin(), num.end(), ',', '.');
-//        double val = std::stod(num);
-//        bool forward = (m[2].str() == "вперёд" || m[2].str() == "вперед");
-//        return {forward ? Command::SeekForwardBy : Command::SeekBackwardBy, val};
-//    }
-
-    // 4. Установка скорости: "выстави скорость 3"
     const auto patternSpeed = patternSpeed_.pattern();
     if (!patternSpeed.empty()) {
         std::regex speedRe(patternSpeed, std::regex::icase);
@@ -212,7 +157,32 @@ qDebug() << "+lower" << QString::fromStdString(lower);
             return {Command::SetSpeed, val};
         }
     }
-    // 5. Обычные команды без параметров
+
+    const auto patternTime = patternTime_.pattern();
+    if (!patternTime.empty()) {
+        std::regex timeRe(patternTime, std::regex::icase);
+        std::smatch m;
+        if (std::regex_search(lower, m, timeRe)) {
+            double total = 0.0;
+
+            auto addUnit = [&](const std::ssub_match& numMatch,
+                               const std::ssub_match& unitMatch) {
+                if (!numMatch.matched || numMatch.str().empty()) return;
+                double num = std::stod(numMatch.str());
+                std::string unit = unitMatch.matched ? unitMatch.str() : "";
+                if (unit.find("час") != std::string::npos) total += num * 3600;
+                else if (unit.find("мин") != std::string::npos) total += num * 60;
+                else total += num; // секунды или без единицы
+            };
+
+            addUnit(m[3], m[4]); // первое число
+            addUnit(m[5], m[6]); // второе число
+            addUnit(m[7], m[8]); // третье число
+
+            return {Command::SetTime, total};
+        }
+    }
+
     auto it = map_.find(lower);
     if (it != map_.end()){
         return {it->second, 0.0};
@@ -225,4 +195,49 @@ qDebug() << "+lower" << QString::fromStdString(lower);
     }
 
     return {Command::None, 0.0};
+}
+
+std::string CommandParser::replaceWordNumbers(const std::string& text) const {
+    std::vector<std::string> keys;
+    keys.reserve(wordNumbers_.size());
+    for (const auto& [word, digit] : wordNumbers_){
+        keys.push_back(word);
+    }
+    std::sort(keys.begin(), keys.end(),
+              [](const std::string& a, const std::string& b) {
+                  return a.size() > b.size();
+              });
+
+    std::string result = text;
+    for (const std::string& word : keys) {
+        const std::string& digit = wordNumbers_.at(word);
+        size_t pos = 0;
+        while ((pos = result.find(word, pos)) != std::string::npos) {
+            bool leftOk = (pos == 0) || !std::isalpha(static_cast<unsigned char>(result[pos - 1]));
+            bool rightOk = (pos + word.size() == result.size()) ||
+                           !std::isalpha(static_cast<unsigned char>(result[pos + word.size()]));
+            if (leftOk && rightOk) {
+                result.replace(pos, word.size(), digit);
+                pos += digit.size();
+            } else {
+                pos += word.size();
+            }
+        }
+    }
+
+    static const std::regex mergeRe(
+        R"((10|20|30|40|50|60|70|80|90)\s+(\d)\s*(час[а-я]*|мин[а-я]*|сек[а-я]*))",
+        std::regex::icase);
+
+    std::string merged = result;
+    std::smatch m;
+    while (std::regex_search(merged, m, mergeRe)) {
+        int tens = std::stoi(m[1].str());
+        int units = std::stoi(m[2].str());
+        int combined = tens + units;
+        std::string replacement = std::to_string(combined) + " " + m[3].str();
+        merged = m.prefix().str() + replacement + m.suffix().str();
+    }
+
+    return merged;
 }

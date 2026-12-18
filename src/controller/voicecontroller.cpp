@@ -31,6 +31,9 @@ VoiceController::~VoiceController()
 
 void VoiceController::start()
 {
+    if(!recognizer_){
+        return;
+    }
     QAudioFormat format;
     format.setSampleRate(16000);
     format.setChannelCount(1);

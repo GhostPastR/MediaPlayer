@@ -47,7 +47,7 @@ Widget::Widget(QWidget *parent)
     setWindowTitle(title);
     qApp->installEventFilter(this);
     sys::preventSleep(true);
-    voiceController_ = new VoiceController("C:\\vosk-model-small-ru", this);
+    voiceController_ = new VoiceController("resources/models/vosk-model-small-ru", this);
     voiceController_->setCommand([this](const QString& text) {
         handleCommand(text);
     });
@@ -65,6 +65,9 @@ void Widget::init(const QStringList &listFile)
 {
     if (!parser_.loadFromFile("resources/commands.json")) {
         qWarning() << "Failed to load commands.json";
+    }
+    if (!parser_.loadNumbersFromFile("resources/numbers.json")) {
+        qWarning() << "Failed to load numbers.json";
     }
 
     std::vector<PlaylistItem> playList;
@@ -467,6 +470,7 @@ void Widget::selectSpeedFromParam(double param)
 }
 
 void Widget::handleCommand(const QString& text) {
+    qDebug() << text;
     auto res = parser_.parseWithParam(text.toStdString());
 
     if (res.cmd == Command::Stop) {
@@ -534,10 +538,31 @@ void Widget::handleCommand(const QString& text) {
         selectSpeedFromParam(res.param);
     }
     else if (res.cmd == Command::OpenPlaylist) {
-       emit ui->pbListFile->toggled(true);
+        qDebug() << "Command::OpenPlaylist";
+        emit ui->pbListFile->toggled(true);
     }
     else if (res.cmd == Command::ClosePlaylist) {
-       emit ui->pbListFile->toggled(false);
+        qDebug() << "Command::ClosePlaylist";
+        emit ui->pbListFile->toggled(false);
+    }
+    else if (res.cmd == Command::MinimizeWindow) {
+        qDebug() << "Command::MinimizeWindow";
+        showMinimized();
+    }
+    else if (res.cmd == Command::RestoreWindow) {
+        qDebug() << "Command::RestoreWindow";
+        showNormal();
+    }
+    else if (res.cmd == Command::MaximizeWindow) {
+        showMaximized();
+    }
+    else if (res.cmd == Command::CloseApp) {
+        qDebug() << "Command::CloseApp";
+        close();
+    }
+    else if (res.cmd == Command::SetTime) {
+        qDebug() << "Command::SetTime";
+        qDebug() << res.param;
     }
     else {
         qDebug() << "Command::None";

@@ -70,6 +70,8 @@ add_executable(MediaPlayer
 
     src/controller/patternspeed.cpp
     src/controller/patternspeed.h
+    src/controller/patterntime.cpp
+    src/controller/patterntime.h
     src/controller/voicecontroller.cpp
     src/controller/voicecontroller.h
     src/controller/commandparser.cpp
@@ -141,6 +143,8 @@ set_target_properties(MediaPlayer PROPERTIES
     WIN32_EXECUTABLE $<IF:$<CONFIG:Debug>,FALSE,TRUE>
 )
 
+
+
 add_compile_definitions(__STDC_CONSTANT_MACROS)
 
 add_custom_command(TARGET MediaPlayer POST_BUILD
@@ -149,6 +153,45 @@ add_custom_command(TARGET MediaPlayer POST_BUILD
         "$<TARGET_FILE_DIR:MediaPlayer>/resources/commands.json"
     COMMENT "Copying commands.json to output directory"
 )
+
+add_custom_command(TARGET MediaPlayer POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/resources/numbers.json"
+        "$<TARGET_FILE_DIR:MediaPlayer>/resources/numbers.json"
+)
+
+set(VOSK_MODEL_ARCHIVE "${CMAKE_SOURCE_DIR}/ready_made_library/vosk-model-small-ru.zip")
+set(VOSK_MODEL_DIR "${CMAKE_BINARY_DIR}/resources/models/vosk-model-small-ru")
+
+if(NOT EXISTS "${VOSK_MODEL_DIR}")
+    message(STATUS "Extracting Vosk model...")
+    file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/resources/models")
+
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.18")
+        file(ARCHIVE_EXTRACT
+            INPUT "${VOSK_MODEL_ARCHIVE}"
+            DESTINATION "${CMAKE_BINARY_DIR}/resources/models"
+        )
+    else()
+        execute_process(
+            COMMAND ${CMAKE_COMMAND} -E tar xf "${VOSK_MODEL_ARCHIVE}"
+            WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/resources/models"
+            RESULT_VARIABLE EXTRACT_RESULT
+        )
+        if(NOT EXTRACT_RESULT EQUAL 0)
+            message(FATAL_ERROR "Failed to extract Vosk model")
+        endif()
+    endif()
+endif()
+
+add_custom_command(TARGET MediaPlayer POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${VOSK_MODEL_DIR}"
+        "$<TARGET_FILE_DIR:MediaPlayer>/resources/models/vosk-model-small-ru"
+    COMMENT "Copying Vosk model to output directory"
+)
+
+
 
 # Дистрибутив собираем только в Release
 if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
@@ -182,4 +225,12 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
     else()
         message(WARNING "windeployqt не найден — Qt DLL нужно скопировать вручную")
     endif()
+
+    # 3. Копируем vosk рядом с exe
+    add_custom_command(TARGET MediaPlayer POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_SOURCE_DIR}/libs/vosk/lib"
+            "$<TARGET_FILE_DIR:MediaPlayer>"
+        COMMENT "Copying Vosk libraries to output directory"
+    )
 endif()

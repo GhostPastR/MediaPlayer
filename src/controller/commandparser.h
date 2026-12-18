@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "patternspeed.h"
+#include "patterntime.h"
 
 enum class Command {
     None,
@@ -24,8 +25,13 @@ enum class Command {
     SpeedUp,
     SpeedDown,
     SetSpeed,
+    SetTime,
     OpenPlaylist,
-    ClosePlaylist
+    ClosePlaylist,
+    MinimizeWindow,
+    RestoreWindow,
+    MaximizeWindow,
+    CloseApp
 };
 
 class CommandParser {
@@ -37,16 +43,15 @@ public:
 
     // Загружает команды из JSON-файла. Возвращает true при успехе.
     bool loadFromFile(const std::string& path);
-
+    bool loadNumbersFromFile(const std::string &path);
     Result parseWithParam(const std::string& text) const;
-
 private:
     std::unordered_map<std::string, Command> map_;
+    std::unordered_map<std::string, std::string> wordNumbers_;
 
     PatternSpeed patternSpeed_;
-
-//    std::vector<std::string> speedVerbs_;
-//    std::string speedWord_;
+    PatternTime patternTime_;
+    std::string replaceWordNumbers(const std::string &text) const;
 };
 
 #endif // COMMANDPARSER_H
