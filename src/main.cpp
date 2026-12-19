@@ -4,6 +4,9 @@
 #include <QTextStream>
 #include <QDateTime>
 #include <QDir>
+#include <QTranslator>
+#include <QLibraryInfo>
+
 #include "system/system_function.h"
 
 static QFile g_logFile;
@@ -59,6 +62,11 @@ int main(int argc, char *argv[])
     sys::loadLibraryDebug();
 
     QApplication a(argc, argv);
+
+    QTranslator qtTranslator;
+    qtTranslator.load("qtbase_ru", QLibraryInfo::location(QLibraryInfo::TranslationsPath));
+    a.installTranslator(&qtTranslator);
+
     a.setStyleSheet(loadQSS());
 //    qInstallMessageHandler(myMessageHandler);
     QStringList args = a.arguments();

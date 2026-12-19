@@ -126,7 +126,8 @@ void FormPlayList::on_pbAdd_clicked()
                                  "Все файлы (*.*)");
     const QString textTitle = QObject::tr("Открыть медиафайл");
     const auto fileNames = QFileDialog::getOpenFileNames(this, textTitle,
-        QStandardPaths::writableLocation(QStandardPaths::MoviesLocation), mediaFile);
+        QStandardPaths::writableLocation(QStandardPaths::MoviesLocation), mediaFile,
+                                                         nullptr, QFileDialog::DontUseNativeDialog);
     if(fileNames.empty()){
         return;
     }
@@ -135,6 +136,10 @@ void FormPlayList::on_pbAdd_clicked()
 
 void FormPlayList::init(const std::vector<PlaylistItem> &playList)
 {
+    ui->pbAddFolder->setObjectName("addFolderButton");
+    ui->pbAddFolder->setIcon(QIcon(":/images/folder.svg"));
+    ui->pbAddFolder->setIconSize(QSize(16, 16));
+
     ui->pbAdd->setObjectName("addFilesButton");
     ui->pbAdd->setIcon(QIcon(":/images/add_playlist.svg"));
     ui->pbAdd->setIconSize(QSize(16, 16));
@@ -239,4 +244,26 @@ void FormPlayList::addPlayList(const QStringList &playList)
         openFile(item.url.toString());
     }
     ui->tvPlayList->resizeColumnsToContents();
+}
+
+void FormPlayList::on_pbAddFolder_clicked()
+{
+    QString dir = QFileDialog::getExistingDirectory(
+                this, "Выберите директорию", QDir::homePath(),
+                QFileDialog::ShowDirsOnly | QFileDialog::DontUseNativeDialog);
+    if(dir.isEmpty()){
+        return;
+    }
+    QDir directory(dir);
+    QStringList filters;
+    filters << "*.mp3" << "*.wav" << "*.flac" << "*.aac" << "*.ogg" << "*.m4a" << "*.opus"  // аудио
+            << "*.mp4" << "*.mkv" << "*.avi" << "*.mov" << "*.webm" << "*.flv" << "*.wmv" << "*.m4v"; // видео
+    auto mediaFiles = directory.entryList(filters, QDir::Files | QDir::NoDotAndDotDot);
+
+    // Преобразуем в полные пути
+    QStringList fullPaths;
+    for (const auto& f : mediaFiles) {
+        fullPaths << directory.absoluteFilePath(f);
+    }
+    addPlayList(fullPaths);
 }

@@ -56,6 +56,7 @@ QList<HotkeyInfo> hotkeys = {
     {"Увеличить громкость", "Up"},
     {"Уменьшить громкость", "Down"},
     {"Выключить звук", "M"},
+    {"Включить звук", "Shift+M"},
     {"Следующее видео", "N"},
     {"Предыдущее видео", "P"},
     {"Увеличить скорость", "+"},
@@ -63,6 +64,10 @@ QList<HotkeyInfo> hotkeys = {
     {"Развернуть на весь экран", "F"},
     {"Свернуть окно", "Esc"},
     {"Закрыть приложение", "Ctrl+Q"},
+    {"Открыть плейлист", "Ctrl+P"},
+    {"Закрыть плейлист", "Ctrl+Shift+P"},
+    {"Добавить файл", "Ctrl+O"},
+    {"Добавить директорию", "Ctrl+D"},
 };
 
 Widget::Widget(QWidget *parent)
@@ -233,10 +238,11 @@ void Widget::init(const QStringList &listFile)
 
     // --- Флажок «Соотношение сторон» ---
     {
-        auto action = menu->addAction("Сохранять соотношение сторон");
-        action->setCheckable(true);
-        action->setChecked(true);
-        connect(action, &QAction::toggled, this, [this](bool checked) {
+        sideRatio_ = menu->addAction("Сохранять соотношение сторон");
+        sideRatio_->setCheckable(true);
+        sideRatio_->setChecked(true);
+        connect(sideRatio_, &QAction::toggled, this, [this](bool checked) {
+            qDebug() << "sideRatio_" << checked;
             if (checked) {
                 videoWidget_->setAspectMode(AspectMode::Letterbox);
             }
@@ -247,10 +253,11 @@ void Widget::init(const QStringList &listFile)
     }
 
     {
-        auto action = menu->addAction("Вкл/Выкл Аудио команды");
-        action->setCheckable(true);
-        action->setChecked(false);
-        connect(action, &QAction::toggled, this, [this](bool checked) {
+        audioCommands_ = menu->addAction("Вкл/Выкл Аудио команды");
+        audioCommands_->setCheckable(true);
+        audioCommands_->setChecked(false);
+        connect(audioCommands_, &QAction::toggled, this, [this](bool checked) {
+            qDebug() << "audioCommands_" << checked;
             isVoiceControl_ = checked;
             if(isVoiceControl_){
                 voiceController_.reset(new VoiceController("resources/models/vosk-model-small-ru"));
@@ -401,8 +408,34 @@ bool Widget::eventFilter(QObject *watched, QEvent *event)
             on_audioVolume_sliderMoved(value);
             return true;
         }
+        if((keyEvent->key() == Qt::Key_M) && !(keyEvent->modifiers() & Qt::ShiftModifier)){
+            return true;
+        }
+        if((keyEvent->key() == Qt::Key_M) && (keyEvent->modifiers() & Qt::ShiftModifier)){
+            return true;
+        }
+        if(keyEvent->key() == Qt::Key_N){
+            return true;
+        }
+        if(keyEvent->key() == Qt::Key_P){
+            return true;
+        }
+        if ((keyEvent->key() == Qt::Key_Plus) ||
+            ((keyEvent->key() == Qt::Key_Equal) && (keyEvent->modifiers() & Qt::ShiftModifier))) {
+            return true;
+        }
+        else if (keyEvent->key() == Qt::Key_Minus) {
+            return true;
+        }
+        if(keyEvent->key() == Qt::Key_F){
+            return true;
+        }
+        if(keyEvent->key() == Qt::Key_Escape){
+            return true;
+        }
+
         if((keyEvent->key() == Qt::Key_F1) && !keyEvent->isAutoRepeat()){
-            on_pushButton_clicked();
+//            on_pushButton_clicked();
             return true;
         }
     }
@@ -476,7 +509,8 @@ void Widget::on_pbNext_clicked()
 void Widget::openVideo()
 {
     QString fileName = QFileDialog::getOpenFileName(this, textTitle,
-        QStandardPaths::writableLocation(QStandardPaths::MoviesLocation), mediaFile);
+        QStandardPaths::writableLocation(QStandardPaths::MoviesLocation), mediaFile,
+                                                    nullptr, QFileDialog::DontUseNativeDialog);
     if(fileName.isEmpty()){
         qDebug() << "Файл не выбран";
         return;
@@ -622,6 +656,21 @@ void Widget::handleCommand(const QString& text) {
         isRewind_ = true;
         emit seekRequested(res.param);
         onPositionChanged(res.param);
+    }
+    else if (res.cmd == Command::DisableVoiceControl) {
+        qDebug() << "Command::DisableVoiceControl";
+        audioCommands_->setChecked(false);
+        emit audioCommands_->toggled(false);
+    }
+    else if (res.cmd == Command::KeepAspectRatio) {
+        qDebug() << "Command::KeepAspectRatio";
+        sideRatio_->setChecked(true);
+        emit sideRatio_->toggled(true);
+    }
+    else if (res.cmd == Command::StretchVideo) {
+        qDebug() << "Command::StretchVideo";
+        sideRatio_->setChecked(false);
+        emit sideRatio_->toggled(false);
     }
     else {
         qDebug() << "Command::None";

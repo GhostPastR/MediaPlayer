@@ -70,6 +70,8 @@ private:
     QHBoxLayout *layout_{};
     std::unique_ptr<VoiceController> voiceController_;
     QMenu *speedMenu_{};
+    QAction* audioCommands_{};
+    QAction* sideRatio_{};
 
     CommandParser parser_;
 

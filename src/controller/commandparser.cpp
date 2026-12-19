@@ -34,7 +34,10 @@ static Command commandFromString(const std::string& name) {
         {"MinimizeWindow", Command::MinimizeWindow},
         {"RestoreWindow", Command::RestoreWindow},
         {"MaximizeWindow", Command::MaximizeWindow},
-        {"CloseApp", Command::CloseApp}
+        {"CloseApp", Command::CloseApp},
+        {"DisableVoiceControl", Command::DisableVoiceControl},
+        {"KeepAspectRatio", Command::KeepAspectRatio},
+        {"StretchVideo", Command::StretchVideo}
     };
     auto it = names.find(name);
     return it != names.end() ? it->second : Command::None;

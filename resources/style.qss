@@ -13,8 +13,8 @@ QPushButton {
     border: 1px solid #3a3a3a;
     border-radius: 6px;
     padding: 8px 16px;
-    min-width: 10px;
-    min-height: 10px;
+    min-width: 15px;
+    min-height: 15px;
 }
 
 QPushButton:hover {
@@ -95,7 +95,8 @@ QPushButton#iconButton:pressed {
 
 
 QPushButton#addFilesButton,
-QPushButton#clearPlayList {
+QPushButton#clearPlayList,
+QPushButton#addFolderButton{
     background-color: #2a2a2a;
     border: 1px solid #3a3a3a;
     border-radius: 4px;
@@ -107,13 +108,15 @@ QPushButton#clearPlayList {
 }
 
 QPushButton#addFilesButton:hover,
-QPushButton#clearPlayList:hover {
+QPushButton#clearPlayList:hover,
+QPushButton#addFolderButton:hover{
     background-color: #3a3a3a;
     border-color: #4a4a4a;
 }
 
 QPushButton#addFilesButton:pressed,
-QPushButton#clearPlayList:pressed {
+QPushButton#clearPlayList:pressed,
+QPushButton#addFolderButton:pressed{
     background-color: #2196F3;
     border-color: #2196F3;
 }
@@ -246,5 +249,3 @@ QTableView::item:focus {
     border: none;
     outline: none;
 }
-
-

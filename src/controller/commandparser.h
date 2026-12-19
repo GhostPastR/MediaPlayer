@@ -31,7 +31,10 @@ enum class Command {
     MinimizeWindow,
     RestoreWindow,
     MaximizeWindow,
-    CloseApp
+    CloseApp,
+    DisableVoiceControl,
+    KeepAspectRatio,
+    StretchVideo
 };
 
 class CommandParser {

@@ -34,6 +34,8 @@ protected:
 private slots:
     void on_pbAdd_clicked();
 
+    void on_pbAddFolder_clicked();
+
 private:
     Ui::FormPlayList *ui;
 

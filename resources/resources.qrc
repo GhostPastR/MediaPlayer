@@ -17,5 +17,6 @@
         <file>images/sound_on.svg</file>
         <file>images/add_playlist.svg</file>
         <file>images/clear_playlist.svg</file>
+        <file>images/folder.svg</file>
     </qresource>
 </RCC>
