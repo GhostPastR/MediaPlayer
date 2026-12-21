@@ -34,7 +34,8 @@ enum class Command {
     CloseApp,
     DisableVoiceControl,
     KeepAspectRatio,
-    StretchVideo
+    StretchVideo,
+    Help
 };
 
 class CommandParser {

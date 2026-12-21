@@ -13,6 +13,13 @@
 #include "gui/model_playlist/playingrowdelegate.h"
 #include "decoders/decoderworker.h"
 
+const QString NameAddFolderButton = "addFolderButton";
+const QString NameAddFilesButton = "addFilesButton";
+const QString NameClearPlayListButton = "clearPlayList";
+
+const QSize SizeIcon(16, 16);
+const auto ColumnWidthRemove = 32;
+const auto MinimumWidtPlayList = 250;
 
 FormPlayList::FormPlayList(const std::vector<PlaylistItem> &playList, QWidget *parent) :
     QWidget(parent),
@@ -29,22 +36,24 @@ FormPlayList::~FormPlayList()
 
 void FormPlayList::priorItem()
 {
-    const auto flag = model_->setCurrentPlayingRow(model_->currentPlayingRow() - 1);
+    const auto row = model_->currentPlayingRow();
+    const auto flag = model_->setCurrentPlayingRow(row - 1);
     if(flag){
-        const auto &item = model_->itemAt(model_->currentPlayingRow());
+        const auto &item = model_->itemAt(row);
         openFile(item.url.toString());
-        playingRowDelegate_->setPlayingRow(model_->currentPlayingRow(), ui->tvPlayList);
+        playingRowDelegate_->setPlayingRow(row, ui->tvPlayList);
         ui->tvPlayList->resizeColumnsToContents();
     }
 }
 
 bool FormPlayList::nextItem()
 {
-    const auto flag = model_->setCurrentPlayingRow(model_->currentPlayingRow() + 1);
+    const auto row = model_->currentPlayingRow();
+    const auto flag = model_->setCurrentPlayingRow(row + 1);
     if(flag){
-        const auto &item = model_->itemAt(model_->currentPlayingRow());
+        const auto &item = model_->itemAt(row);
         openFile(item.url.toString());
-        playingRowDelegate_->setPlayingRow(model_->currentPlayingRow(), ui->tvPlayList);
+        playingRowDelegate_->setPlayingRow(row, ui->tvPlayList);
         ui->tvPlayList->resizeColumnsToContents();
     }
     return flag;
@@ -88,7 +97,8 @@ bool FormPlayList::eventFilter(QObject *obj, QEvent *ev)
                            && idx.column() == PlaylistModel::ColRemove;
             if (!stillOn) {
                 clearPressed();
-            } else {
+            }
+            else {
                 // Обновляем, если нужно (например, для плавности)
                 removeDelegate_->setPressedRow(pressedRow_);
                 ui->tvPlayList->viewport()->update();
@@ -121,14 +131,27 @@ bool FormPlayList::eventFilter(QObject *obj, QEvent *ev)
 
 void FormPlayList::on_pbAdd_clicked()
 {
-    const QString mediaFile = QObject::tr("Медиафайлы (*.mp4 *.avi *.mkv *.mov *.wmv *.flv *.mp3 *.wav *.flac *.aac *.ogg *.m4a);;"
-                                 "Видео (*.mp4 *.avi *.mkv *.mov *.wmv *.flv);;"
-                                 "Аудио (*.mp3 *.wav *.flac *.aac *.ogg *.m4a);;"
-                                 "Все файлы (*.*)");
-    const QString textTitle = QObject::tr("Открыть медиафайл");
-    const auto fileNames = QFileDialog::getOpenFileNames(this, textTitle,
-        QStandardPaths::writableLocation(QStandardPaths::MoviesLocation), mediaFile,
-                                                         nullptr, QFileDialog::DontUseNativeDialog);
+    const auto path = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
+    const auto videoFormat = gui::VideoFormats.join(" ");
+    const auto audioFormat = gui::AudioFormats.join(" ");
+    const auto allFormat = videoFormat + " " + audioFormat;
+
+    const auto mediaFile = QString("%1 (%2);; %3 (%4);; %5 (%6);; %7 (*.*)")
+            .arg(gui::TextMediaFile)
+            .arg(allFormat)
+            .arg(gui::TextVideo)
+            .arg(videoFormat)
+            .arg(gui::TextAudio)
+            .arg(audioFormat)
+            .arg(gui::TextAllFile);
+
+    const auto fileNames = QFileDialog::getOpenFileNames(
+                this,
+                gui::TextTitleOpenFileDialog,
+                path,
+                mediaFile,
+                nullptr,
+                QFileDialog::DontUseNativeDialog);
     if(fileNames.empty()){
         return;
     }
@@ -137,17 +160,17 @@ void FormPlayList::on_pbAdd_clicked()
 
 void FormPlayList::init(const std::vector<PlaylistItem> &playList)
 {
-    ui->pbAddFolder->setObjectName("addFolderButton");
-    ui->pbAddFolder->setIcon(QIcon(":/images/folder.svg"));
-    ui->pbAddFolder->setIconSize(QSize(16, 16));
+    ui->pbAddFolder->setObjectName(NameAddFolderButton);
+    ui->pbAddFolder->setIcon(QIcon(gui::IconNameFolder));
+    ui->pbAddFolder->setIconSize(SizeIcon);
 
-    ui->pbAdd->setObjectName("addFilesButton");
-    ui->pbAdd->setIcon(QIcon(":/images/add_playlist.svg"));
-    ui->pbAdd->setIconSize(QSize(16, 16));
+    ui->pbAdd->setObjectName(NameAddFilesButton);
+    ui->pbAdd->setIcon(QIcon(gui::IconNameAddPlaylist));
+    ui->pbAdd->setIconSize(SizeIcon);
 
-    ui->pbClear->setObjectName("clearPlayList");
-    ui->pbClear->setIcon(QIcon(":/images/clear_playlist.svg"));
-    ui->pbClear->setIconSize(QSize(16, 16));
+    ui->pbClear->setObjectName(NameClearPlayListButton);
+    ui->pbClear->setIcon(QIcon(gui::IconNameClearPlaylist));
+    ui->pbClear->setIconSize(SizeIcon);
     connect(ui->pbClear, &QPushButton::clicked, this, [this]() {
         model_->clear();
     });
@@ -167,15 +190,13 @@ void FormPlayList::init(const std::vector<PlaylistItem> &playList)
     ui->tvPlayList->setItemDelegateForColumn(
         PlaylistModel::ColDuration, new DurationDelegate(ui->tvPlayList));
     // Режим ResizeToContents — колонка будет ровно по sizeHint делегата
-    ui->tvPlayList->horizontalHeader()->setSectionResizeMode(
-        PlaylistModel::ColDuration, QHeaderView::ResizeToContents);
-
-    ui->tvPlayList->horizontalHeader()->setSectionResizeMode(
-        PlaylistModel::ColTitle, QHeaderView::Stretch);
-    ui->tvPlayList->horizontalHeader()->setSectionResizeMode(PlaylistModel::ColDuration, QHeaderView::ResizeToContents);
-    ui->tvPlayList->horizontalHeader()->setSectionResizeMode(PlaylistModel::ColRemove, QHeaderView::Fixed);
-    ui->tvPlayList->setColumnWidth(PlaylistModel::ColRemove, 32);
-    ui->tvPlayList->horizontalHeader()->setStretchLastSection(false);
+    auto hHeader = ui->tvPlayList->horizontalHeader();
+    hHeader->setSectionResizeMode(PlaylistModel::ColDuration, QHeaderView::ResizeToContents);
+    hHeader->setSectionResizeMode( PlaylistModel::ColTitle, QHeaderView::Stretch);
+    hHeader->setSectionResizeMode(PlaylistModel::ColDuration, QHeaderView::ResizeToContents);
+    hHeader->setSectionResizeMode(PlaylistModel::ColRemove, QHeaderView::Fixed);
+    hHeader->setStretchLastSection(false);
+    ui->tvPlayList->setColumnWidth(PlaylistModel::ColRemove, ColumnWidthRemove);
 
     // Делегат для кнопки удаления
     removeDelegate_ = new RemoveButtonDelegate(ui->tvPlayList);
@@ -194,7 +215,7 @@ void FormPlayList::init(const std::vector<PlaylistItem> &playList)
     ui->tvPlayList->setDropIndicatorShown(true);
     ui->tvPlayList->setDragDropMode(QAbstractItemView::InternalMove);
     ui->tvPlayList->setDefaultDropAction(Qt::MoveAction);
-    ui->tvPlayList->setMinimumWidth(250);
+    ui->tvPlayList->setMinimumWidth(MinimumWidtPlayList);
 
     // Двойной клик — воспроизвести
     connect(ui->tvPlayList, &QTableView::doubleClicked, this, [this](const QModelIndex &idx) {
@@ -255,13 +276,15 @@ void FormPlayList::addFolder()
 void FormPlayList::on_pbAddFolder_clicked()
 {
     QString dir = QFileDialog::getExistingDirectory(
-                this, "Выберите директорию", QDir::homePath(),
+                this,
+                gui::TextDirect,
+                QDir::homePath(),
                 QFileDialog::ShowDirsOnly | QFileDialog::DontUseNativeDialog);
     if(dir.isEmpty()){
         return;
     }
     QDir directory(dir);
-    auto mediaFiles = directory.entryList(gui::allFormats, QDir::Files | QDir::NoDotAndDotDot);
+    auto mediaFiles = directory.entryList(gui::AllFormats, QDir::Files | QDir::NoDotAndDotDot);
 
     // Преобразуем в полные пути
     QStringList fullPaths;

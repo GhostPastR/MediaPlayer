@@ -39,7 +39,7 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private slots:
-    void on_pushButton_clicked();
+    void on_pbOpenFile_clicked();
     void on_pbPlay_clicked();
     void onPositionChanged(int seconds);
     void on_sliderTime_sliderMoved(int position);
@@ -78,7 +78,7 @@ private:
     void openVideo();
     void closeVideo();
     void playOnStop(bool flag);
-    void handleCommand(const QString &text);
+    void handleCommand(const CommandParser::Result &command);
     void selectSpeedFromParam(double param);
     void showCommandHelp();
     void showHotkeysHelp();

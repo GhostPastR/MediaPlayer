@@ -11,10 +11,6 @@
 #include <QSplitter>
 #include <QTextBrowser>
 #include <QMessageBox>
-#include <QJsonDocument>
-#include <QJsonArray>
-#include <QJsonObject>
-#include <QTabWidget>
 
 #include "gui/videoglwidget.h"
 #include "gui/helpwidget.h"
@@ -25,19 +21,25 @@
 #include <QDebug>
 
 
-constexpr int timeIntervalMSec = 100;
-constexpr int maxAudioVolume = 100;
-constexpr int stepTime = 10;
-const QSize sizeControlButton(32,32);
-const QSize sizeToolButton(28,28);
+constexpr int TimeIntervalMSec = 100;
+constexpr int MaxAudioVolume = 100;
+constexpr int StepTime = 10;
 
+const QSize SizeControlButton(32, 32);
+const QSize SizeToolButton(28, 28);
+const QSize SizeEmptyIcon(16, 16);
+const QList<int> SizeSplitter{800, 400};
 
-const QString mediaFile = QObject::tr("Медиафайлы (*.mp4 *.avi *.mkv *.mov *.wmv *.flv *.mp3 *.wav *.flac *.aac *.ogg *.m4a);;"
-                             "Видео (*.mp4 *.avi *.mkv *.mov *.wmv *.flv);;"
-                             "Аудио (*.mp3 *.wav *.flac *.aac *.ogg *.m4a);;"
-                             "Все файлы (*.*)");
-const QString textTitle = QObject::tr("Открыть медиафайл");
-const QString title = QObject::tr("Media Player");
+const QString NamePlayButton = "playButton";
+const QString NamePrevButton = "prevButton";
+const QString NameNextButton = "nextButton";
+const QString NameSeekBackButton = "seekBackButton";
+const QString NameSeekForwardButton = "seekForwardButton";
+const QString NameOpenFileButton = "openFileButton";
+const QString NamePlaylistButton = "playlistButton";
+const QString NameSoundButton = "soundButton";
+const QString NameSettingsButton = "settingsButton";
+
 
 QString timeConvert(int seconds){
     return QString("%1:%2.%3")
@@ -51,7 +53,7 @@ Widget::Widget(QWidget *parent)
     , ui(new Ui::Widget)
 {
     ui->setupUi(this);
-    setWindowTitle(title);
+    setWindowTitle(gui::TextTitle);
     qApp->installEventFilter(this);
     sys::preventSleep(true);
 }
@@ -65,11 +67,11 @@ Widget::~Widget()
 
 void Widget::init(const QStringList &listFile)
 {
-    if (!parser_.loadFromFile("resources/commands.json")) {
-        qWarning() << "Failed to load commands.json";
+    if (!parser_.loadFromFile(gui::CommandsJson.toStdString())) {
+        qWarning() << QString("Failed to load %1").arg(gui::CommandsJson);
     }
-    if (!parser_.loadNumbersFromFile("resources/numbers.json")) {
-        qWarning() << "Failed to load numbers.json";
+    if (!parser_.loadNumbersFromFile(gui::NumbersJson.toStdString())) {
+        qWarning() << QString("Failed to load %1").arg(gui::NumbersJson);
     }
 
     std::vector<PlaylistItem> playList;
@@ -89,7 +91,7 @@ void Widget::init(const QStringList &listFile)
     formPlayList_ = new FormPlayList(playList, ui->wVideo);
     splitter->addWidget(videoWidget_);
     splitter->addWidget(formPlayList_);
-    splitter->setSizes({800,200});
+    splitter->setSizes(SizeSplitter);
     layout_ = new QHBoxLayout(ui->wVideo);
     layout_->addWidget(splitter);
 
@@ -107,90 +109,82 @@ void Widget::init(const QStringList &listFile)
         emit seekRequested(value);
     });
 
-    ui->pbPlay->setObjectName("playButton");
-    ui->pbPlay->setIcon(QIcon(":/images/play.svg"));
-    ui->pbPlay->setIconSize(sizeControlButton);
+    ui->pbPlay->setObjectName(NamePlayButton);
+    ui->pbPlay->setIcon(QIcon(gui::IconNamePlay));
+    ui->pbPlay->setIconSize(SizeControlButton);
 
-    ui->pbBackItem->setObjectName("prevButton");
-    ui->pbBackItem->setIcon(QIcon(":/images/video_prev.svg"));
-    ui->pbBackItem->setIconSize(sizeControlButton);
+    ui->pbBackItem->setObjectName(NamePrevButton);
+    ui->pbBackItem->setIcon(QIcon(gui::IconNameVideoPrev));
+    ui->pbBackItem->setIconSize(SizeControlButton);
 
-    ui->pbNextItem->setObjectName("nextButton");
-    ui->pbNextItem->setIcon(QIcon(":/images/video_next.svg"));
-    ui->pbNextItem->setIconSize(sizeControlButton);
+    ui->pbNextItem->setObjectName(NameNextButton);
+    ui->pbNextItem->setIcon(QIcon(gui::IconNameVideoNext));
+    ui->pbNextItem->setIconSize(SizeControlButton);
 
-    ui->pbBack->setObjectName("seekBackButton");
-    ui->pbBack->setIcon(QIcon(":/images/seek_back10.svg"));
-    ui->pbBack->setIconSize(sizeControlButton);
+    ui->pbBack->setObjectName(NameSeekBackButton);
+    ui->pbBack->setIcon(QIcon(gui::IconNameSeekBack10));
+    ui->pbBack->setIconSize(SizeControlButton);
 
-    ui->pbNext->setObjectName("seekForwardButton");
-    ui->pbNext->setIcon(QIcon(":/images/seek_forward10.svg"));
-    ui->pbNext->setIconSize(sizeControlButton);
+    ui->pbNext->setObjectName(NameSeekForwardButton);
+    ui->pbNext->setIcon(QIcon(gui::IconNameSeekForward10));
+    ui->pbNext->setIconSize(SizeControlButton);
 
-    ui->pushButton->setObjectName("openFileButton");
-    ui->pushButton->setIcon(QIcon(":/images/open_file.svg"));
-    ui->pushButton->setIconSize(sizeControlButton);
+    ui->pbOpenFile->setObjectName(NameOpenFileButton);
+    ui->pbOpenFile->setIcon(QIcon(gui::IconNameOpenFile));
+    ui->pbOpenFile->setIconSize(SizeControlButton);
 
-    ui->pbListFile->setObjectName("openFileButton");
-    ui->pbListFile->setIcon(QIcon(":/images/open_playlist.svg"));
-    ui->pbListFile->setIconSize(sizeControlButton);
+    ui->pbListFile->setObjectName(NamePlaylistButton);
+    ui->pbListFile->setIcon(QIcon(gui::IconNameOpenPlaylist));
+    ui->pbListFile->setIconSize(SizeControlButton);
     ui->pbListFile->setCheckable(true);
     connect(ui->pbListFile, &QPushButton::toggled, this, [this](bool checked) {
         if (checked) {
-            ui->pbListFile->setIcon(QIcon(":/images/close_playlist.svg"));
+            ui->pbListFile->setIcon(QIcon(gui::IconNameClosePlaylist));
             formPlayList_->show();
         } else {
-            ui->pbListFile->setIcon(QIcon(":/images/open_playlist.svg"));
+            ui->pbListFile->setIcon(QIcon(gui::IconNameOpenPlaylist));
             formPlayList_->hide();
         }
     });
 
-    ui->pbSound->setObjectName("soundButton");
-    ui->pbSound->setIcon(QIcon(":/images/sound.svg"));
-    ui->pbSound->setIconSize(sizeControlButton);
+    ui->pbSound->setObjectName(NameSoundButton);
+    ui->pbSound->setIcon(QIcon(gui::IconNameSound));
+    ui->pbSound->setIconSize(SizeControlButton);
     ui->pbSound->setCheckable(true);
     connect(ui->pbSound, &QPushButton::toggled, this, [this](bool checked) {
         if (checked) {
             volumeAudio_ = ui->audioVolume->value();
             on_audioVolume_sliderMoved(0);
             ui->audioVolume->setValue(0);
-            ui->pbSound->setIcon(QIcon(":/images/mute.svg"));
+            ui->pbSound->setIcon(QIcon(gui::IconNameMute));
         }
         else {
             on_audioVolume_sliderMoved(volumeAudio_);
             ui->audioVolume->setValue(volumeAudio_);
-            ui->pbSound->setIcon(QIcon(":/images/sound.svg"));
+            ui->pbSound->setIcon(QIcon(gui::IconNameSound));
         }
     });
 
 
-    ui->settingsButton->setObjectName("settingsButton");
-    ui->settingsButton->setIcon(QIcon(":/images/settings.svg"));
-    ui->settingsButton->setIconSize(sizeToolButton);
+    ui->settingsButton->setObjectName(NameSettingsButton);
+    ui->settingsButton->setIcon(QIcon(gui::IconNameSettings));
+    ui->settingsButton->setIconSize(SizeToolButton);
     ui->settingsButton->setPopupMode(QToolButton::InstantPopup);
 
     QMenu *menu = new QMenu(ui->settingsButton);
 
-    QPixmap transparent(16, 16);
+    QPixmap transparent(SizeEmptyIcon);
     transparent.fill(Qt::transparent);
     QIcon emptyIcon(transparent);
 
     // --- Подменю «Скорость» ---
     {
-        speedMenu_ = menu->addMenu("Скорость");
+        speedMenu_ = menu->addMenu(gui::TextSpeed);
         speedMenu_->setIcon(emptyIcon);
         QActionGroup *speedGroup = new QActionGroup(this);
         speedGroup->setExclusive(true);
 
-        struct SpeedItem { const char *label; double value; };
-        const QList<SpeedItem> speeds = {
-            {"0.5×", 0.5}, {"1.0×", 1.0},
-            {"1.5×", 1.5}, {"2.0×", 2.0},
-            {"2.5×", 2.5}, {"3.0×", 3.0},
-            {"3.5×", 3.5}, {"4.0×", 4.0},
-        };
-
-        for (const auto &s : speeds) {
+        for (const auto &s : gui::Speeds) {
             QAction *a = speedMenu_->addAction(QString::fromUtf8(s.label));
             a->setCheckable(true);
             a->setData(s.value);
@@ -210,11 +204,11 @@ void Widget::init(const QStringList &listFile)
     }
 
     menu->addSeparator();
-//    menu->addAction("Субтитры");         // если есть
+//    menu->addAction("gui::TextSubtitles");         // если есть
 
     // --- Флажок «Соотношение сторон» ---
     {
-        sideRatio_ = menu->addAction("Сохранять соотношение сторон");
+        sideRatio_ = menu->addAction(gui::TextMaintainBalanceBetweenSides);
         sideRatio_->setCheckable(true);
         sideRatio_->setChecked(true);
         connect(sideRatio_, &QAction::toggled, this, [this](bool checked) {
@@ -229,16 +223,18 @@ void Widget::init(const QStringList &listFile)
     }
 
     {
-        audioCommands_ = menu->addAction("Вкл/Выкл Аудио команды");
+        audioCommands_ = menu->addAction(gui::TextTurnOnOffAudioCommands);
         audioCommands_->setCheckable(true);
         audioCommands_->setChecked(false);
         connect(audioCommands_, &QAction::toggled, this, [this](bool checked) {
             qDebug() << "audioCommands_" << checked;
             isVoiceControl_ = checked;
             if(isVoiceControl_){
-                voiceController_.reset(new VoiceController("resources/models/vosk-model-small-ru"));
+                voiceController_.reset(new VoiceController(gui::PathModel));
                 voiceController_->setCommand([this](const QString& text) {
-                    handleCommand(text);
+                    qDebug() << text;
+                    auto res = parser_.parseWithParam(text.toStdString());
+                    handleCommand(res);
                 });
                 voiceController_->start();
             }
@@ -249,7 +245,7 @@ void Widget::init(const QStringList &listFile)
     }
     menu->addSeparator();
     {
-        auto action = menu->addAction("Справка");
+        auto action = menu->addAction(gui::TextHelp);
         action->setIcon(emptyIcon);
         connect(action, &QAction::triggered, this, &Widget::showHelp);
     }
@@ -305,11 +301,11 @@ void Widget::start()
 
     decoder_->setSpeed(speedVideo_, -1);
 
-    on_audioVolume_sliderMoved(maxAudioVolume);
+    on_audioVolume_sliderMoved(MaxAudioVolume);
 
     if(!timer_){
         timer_ = std::make_unique<QTimer>();
-        timer_->setInterval(timeIntervalMSec);
+        timer_->setInterval(TimeIntervalMSec);
         connect(timer_.get(), &QTimer::timeout, this, [this]() {
             if(!isPaused_ && decoder_){
                 const auto sec = decoder_->getSecond();
@@ -347,97 +343,78 @@ bool Widget::eventFilter(QObject *watched, QEvent *event)
             return false;
         }
 
+        std::optional<CommandParser::Result> command;
         if ((keyEvent->key() == Qt::Key_Space) && !keyEvent->isAutoRepeat()) {
-            on_pbPlay_clicked();
-            return true;
+            command = {isPaused_ ? Command::Resume : Command::Stop, 0};
         }
-        if(keyEvent->key() == Qt::Key_Left){
-            on_pbBack_clicked();
-            return true;
+        else if(keyEvent->key() == Qt::Key_Left){
+            command = {Command::SeekBackward, 0};
         }
-        if(keyEvent->key() == Qt::Key_Right){
-            on_pbNext_clicked();
-            return true;
+        else if(keyEvent->key() == Qt::Key_Right){
+            command = {Command::SeekForward, 0};
         }
-        if(keyEvent->key() == Qt::Key_Up){
-            const auto value = std::min(ui->audioVolume->value() + 10,
-                                        ui->audioVolume->maximum());
-            ui->audioVolume->setValue(value);
-            on_audioVolume_sliderMoved(value);
-            return true;
+        else if(keyEvent->key() == Qt::Key_Up){
+            command = {Command::VolumeUp, 0};
         }
-        if(keyEvent->key() == Qt::Key_Down){
-            const auto value = std::max(ui->audioVolume->value() - 10,
-                                        ui->audioVolume->minimum());
-            ui->audioVolume->setValue(value);
-            on_audioVolume_sliderMoved(value);
-            return true;
+        else if(keyEvent->key() == Qt::Key_Down){
+            command = {Command::VolumeDown, 0};
         }
-        if((keyEvent->key() == Qt::Key_M) && !(keyEvent->modifiers() & Qt::ShiftModifier)){
-            emit ui->pbSound->toggled(true);
-            return true;
+        else if((keyEvent->key() == Qt::Key_M) && !(keyEvent->modifiers() & Qt::ShiftModifier)){
+            command = {Command::Mute, 0};
         }
-        if((keyEvent->key() == Qt::Key_M) && (keyEvent->modifiers() & Qt::ShiftModifier)){
-            emit ui->pbSound->toggled(false);
-            return true;
+        else if((keyEvent->key() == Qt::Key_M) && (keyEvent->modifiers() & Qt::ShiftModifier)){
+            command = {Command::Unmute, 0};
         }
-        if(keyEvent->key() == Qt::Key_N){
-            on_pbNextItem_clicked();
-            return true;
+        else if(keyEvent->key() == Qt::Key_N){
+            command = {Command::Next, 0};
         }
-        if(keyEvent->key() == Qt::Key_P){
-            on_pbBackItem_clicked();
-            return true;
+        else if(keyEvent->key() == Qt::Key_P){
+            command = {Command::Previous, 0};
         }
-        if ((keyEvent->key() == Qt::Key_Plus) ||
+        else if ((keyEvent->key() == Qt::Key_Plus) ||
             ((keyEvent->key() == Qt::Key_Equal) && (keyEvent->modifiers() & Qt::ShiftModifier))) {
-            const auto speed = std::clamp(speedVideo_ + 0.5, 0.5, 4.0);
-            selectSpeedFromParam(speed);
-            return true;
+            command = {Command::SpeedUp, 0};
         }
         else if (keyEvent->key() == Qt::Key_Minus) {
-            const auto speed = std::clamp(speedVideo_ - 0.5, 0.5, 4.0);
-            selectSpeedFromParam(speed);
-            return true;
+            command = {Command::SpeedDown, 0};
         }
-        if(keyEvent->key() == Qt::Key_F){
-            showMaximized();
-            return true;
+        else if(keyEvent->key() == Qt::Key_F){
+            command = {Command::MaximizeWindow, 0};
         }
-        if(keyEvent->key() == Qt::Key_Escape){
-            showMinimized();
-            return true;
+        else if(keyEvent->key() == Qt::Key_Escape){
+            command = {Command::MinimizeWindow, 0};
         }
-        if((keyEvent->key() == Qt::Key_F1) && !keyEvent->isAutoRepeat()){
-            showHelp();
-            return true;
+        else if((keyEvent->key() == Qt::Key_F1) && !keyEvent->isAutoRepeat()){
+            command = {Command::Help, 0};
         }
-        if((keyEvent->key() == Qt::Key_F12) && !keyEvent->isAutoRepeat()){
-            close();
-            return true;
+        else if((keyEvent->key() == Qt::Key_F12) && !keyEvent->isAutoRepeat()){
+            command = {Command::CloseApp, 0};
         }
-        if((keyEvent->key() == Qt::Key_F2) && !keyEvent->isAutoRepeat()){
-            emit ui->pbListFile->toggled(true);
-            return true;
+        else if((keyEvent->key() == Qt::Key_F2) && !keyEvent->isAutoRepeat()){
+            command = {Command::OpenPlaylist, 0};
         }
-        if((keyEvent->key() == Qt::Key_F3) && !keyEvent->isAutoRepeat()){
-            emit ui->pbListFile->toggled(false);
-            return true;
+        else if((keyEvent->key() == Qt::Key_F3) && !keyEvent->isAutoRepeat()){
+            command = {Command::ClosePlaylist, 0};
         }
-        if((keyEvent->key() == Qt::Key_F4) && !keyEvent->isAutoRepeat()){
-            on_pushButton_clicked();
-            return true;
+        else if((keyEvent->key() == Qt::Key_F4) && !keyEvent->isAutoRepeat()){
+            openVideo();
         }
-        if((keyEvent->key() == Qt::Key_F5) && !keyEvent->isAutoRepeat()){
+        else if((keyEvent->key() == Qt::Key_F5) && !keyEvent->isAutoRepeat()){
+
             formPlayList_->addFolder();
-            return true;
         }
+        else{
+            return QWidget::eventFilter(watched, event);
+        }
+        if(command.has_value()){
+            handleCommand(command.value());
+        }
+        return true;
     }
     return QWidget::eventFilter(watched, event);
 }
 
-
-void Widget::on_pushButton_clicked()
+void Widget::on_pbOpenFile_clicked()
 {
     openVideo();
 }
@@ -469,20 +446,20 @@ void Widget::on_audioVolume_sliderMoved(int position)
 {
     if(decoder_){
         qDebug() << position;
-        auto volume = static_cast<float>(position) / maxAudioVolume;
+        auto volume = static_cast<float>(position) / MaxAudioVolume;
         decoder_->setVolume(volume);
     }
     if (position == 0) {
-        ui->pbSound->setIcon(QIcon(":/images/mute.svg"));
+        ui->pbSound->setIcon(QIcon(gui::IconNameMute));
     }
     else {
-        ui->pbSound->setIcon(QIcon(":/images/sound.svg"));
+        ui->pbSound->setIcon(QIcon(gui::IconNameSound));
     }
 }
 
 void Widget::on_pbBack_clicked()
 {
-    double time = ui->sliderTime->value() - stepTime;
+    double time = ui->sliderTime->value() - StepTime;
     auto newTime = time < 0 ? 0 : time;
     if(decoder_){
         decoder_->seek(newTime);
@@ -492,7 +469,7 @@ void Widget::on_pbBack_clicked()
 
 void Widget::on_pbNext_clicked()
 {
-    double time = ui->sliderTime->value() + stepTime;
+    double time = ui->sliderTime->value() + StepTime;
     auto newTime = time > durationVideo_ ? durationVideo_ : time;
     if(decoder_){
         decoder_->seek(newTime);
@@ -500,11 +477,39 @@ void Widget::on_pbNext_clicked()
     ui->sliderTime->setValue(time);
 }
 
+void Widget::on_pbNextItem_clicked()
+{
+    formPlayList_->nextItem();
+}
+
+void Widget::on_pbBackItem_clicked()
+{
+    formPlayList_->priorItem();
+}
+
 void Widget::openVideo()
 {
-    QString fileName = QFileDialog::getOpenFileName(this, textTitle,
-        QStandardPaths::writableLocation(QStandardPaths::MoviesLocation), mediaFile,
-                                                    nullptr, QFileDialog::DontUseNativeDialog);
+    const auto path = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
+    const auto videoFormat = gui::VideoFormats.join(" ");
+    const auto audioFormat = gui::AudioFormats.join(" ");
+    const auto allFormat = videoFormat + " " + audioFormat;
+
+    const auto mediaFile = QString("%1 (%2);; %3 (%4);; %5 (%6);; %7 (*.*)")
+            .arg(gui::TextMediaFile)
+            .arg(allFormat)
+            .arg(gui::TextVideo)
+            .arg(videoFormat)
+            .arg(gui::TextAudio)
+            .arg(audioFormat)
+            .arg(gui::TextAllFile);
+
+    QString fileName = QFileDialog::getOpenFileName(
+                this,
+                gui::TextTitleOpenFileDialog,
+                path,
+                mediaFile,
+                nullptr,
+                QFileDialog::DontUseNativeDialog);
     if(fileName.isEmpty()){
         qDebug() << "Файл не выбран";
         return;
@@ -522,7 +527,7 @@ void Widget::closeVideo()
 void Widget::playOnStop(bool flag)
 {
     if(decoder_){
-        ui->pbPlay->setIcon(flag ? QIcon(":/images/pause.svg") : QIcon(":/images/play.svg"));
+        ui->pbPlay->setIcon(flag ? QIcon(gui::IconNamePause) : QIcon(gui::IconNamePlay));
         sys::preventSleep(flag);
         if (flag) {
             qDebug() << "Resume";
@@ -534,137 +539,124 @@ void Widget::playOnStop(bool flag)
     }
 }
 
-void Widget::on_pbNextItem_clicked()
-{
-    formPlayList_->nextItem();
-}
-
-void Widget::on_pbBackItem_clicked()
-{
-    formPlayList_->priorItem();
-}
-
 void Widget::selectSpeedFromParam(double param)
 {
-    for (QAction* act : speedMenu_->actions()) {
-        if (act->data().toDouble() == param) {
-            act->trigger();
-            break;
-        }
+    const auto& actions = speedMenu_->actions();
+    auto item = std::find_if(std::begin(actions), std::end(actions), [param](const auto &it){
+        return it->data().toDouble() == param;
+    });
+    if(item != actions.end()){
+        (*item)->trigger();
     }
 }
 
-void Widget::handleCommand(const QString& text) {
-    qDebug() << text;
-    auto res = parser_.parseWithParam(text.toStdString());
-
-    if (res.cmd == Command::Stop) {
+void Widget::handleCommand(const CommandParser::Result &command) {
+    if (command.cmd == Command::Stop) {
         qDebug() << "Command::Stop";
         isPaused_ = true;
         playOnStop(false);
     }
-    else if (res.cmd == Command::Resume) {
+    else if (command.cmd == Command::Resume) {
         qDebug() << "Command::Resume";
         isPaused_ = false;
         playOnStop(true);
     }
-    else if (res.cmd == Command::VolumeUp) {
+    else if (command.cmd == Command::VolumeUp) {
         qDebug() << "Command::VolumeUp";
-        ui->audioVolume->setValue(ui->audioVolume->value() + maxAudioVolume * 0.1);
-        qDebug() << ui->audioVolume->value();
+        ui->audioVolume->setValue(ui->audioVolume->value() + MaxAudioVolume * 0.1);
         on_audioVolume_sliderMoved(ui->audioVolume->value());
     }
-    else if (res.cmd == Command::VolumeDown) {
+    else if (command.cmd == Command::VolumeDown) {
         qDebug() << "Command::VolumeDown";
-        ui->audioVolume->setValue(ui->audioVolume->value() - maxAudioVolume * 0.1);
-        qDebug() << ui->audioVolume->value();
+        ui->audioVolume->setValue(ui->audioVolume->value() - MaxAudioVolume * 0.1);
         on_audioVolume_sliderMoved(ui->audioVolume->value());
     }
-    else if (res.cmd == Command::Mute) {
+    else if (command.cmd == Command::Mute) {
         emit ui->pbSound->toggled(true);
     }
-    else if (res.cmd == Command::Unmute) {
+    else if (command.cmd == Command::Unmute) {
         emit ui->pbSound->toggled(false);
     }
-    else if (res.cmd == Command::Next) {
+    else if (command.cmd == Command::Next) {
         qDebug() << "Command::Next";
         on_pbNextItem_clicked();
     }
-    else if (res.cmd == Command::Previous) {
+    else if (command.cmd == Command::Previous) {
         qDebug() << "Command::Previous";
         on_pbBackItem_clicked();
     }
-    else if (res.cmd == Command::SeekForward) {
+    else if (command.cmd == Command::SeekForward) {
         qDebug() << "Command::SeekForward";
         on_pbNext_clicked();
     }
-    else if (res.cmd == Command::SeekBackward) {
+    else if (command.cmd == Command::SeekBackward) {
         qDebug() << "Command::SeekBackward";
         on_pbBack_clicked();
     }
-    else if (res.cmd == Command::SeekForwardBy) {
-        // player->seek(player->position() + res.param);
+    else if (command.cmd == Command::SeekForwardBy) {
+        // player->seek(player->position() + command.param);
     }
-    else if (res.cmd == Command::SeekBackwardBy) {
-        // player->seek(player->position() - res.param);
+    else if (command.cmd == Command::SeekBackwardBy) {
+        // player->seek(player->position() - command.param);
     }
-    else if (res.cmd == Command::SpeedUp) {
+    else if (command.cmd == Command::SpeedUp) {
         qDebug() << "Command::SpeedUp";
         const auto speed = std::clamp(speedVideo_ + 0.5, 0.5, 4.0);
         selectSpeedFromParam(speed);
     }
-    else if (res.cmd == Command::SpeedDown) {
+    else if (command.cmd == Command::SpeedDown) {
         qDebug() << "Command::SpeedDown";
         const auto speed = std::clamp(speedVideo_ - 0.5, 0.5, 4.0);
         selectSpeedFromParam(speed);
     }
-    else if (res.cmd == Command::SetSpeed) {
+    else if (command.cmd == Command::SetSpeed) {
         qDebug() << "Command::SetSpeed";
-        selectSpeedFromParam(res.param);
+        selectSpeedFromParam(command.param);
     }
-    else if (res.cmd == Command::OpenPlaylist) {
+    else if (command.cmd == Command::OpenPlaylist) {
         qDebug() << "Command::OpenPlaylist";
         emit ui->pbListFile->toggled(true);
     }
-    else if (res.cmd == Command::ClosePlaylist) {
+    else if (command.cmd == Command::ClosePlaylist) {
         qDebug() << "Command::ClosePlaylist";
         emit ui->pbListFile->toggled(false);
     }
-    else if (res.cmd == Command::MinimizeWindow) {
+    else if (command.cmd == Command::MinimizeWindow) {
         qDebug() << "Command::MinimizeWindow";
         showMinimized();
     }
-    else if (res.cmd == Command::RestoreWindow) {
+    else if (command.cmd == Command::RestoreWindow) {
         qDebug() << "Command::RestoreWindow";
         showNormal();
     }
-    else if (res.cmd == Command::MaximizeWindow) {
+    else if (command.cmd == Command::MaximizeWindow) {
         showMaximized();
     }
-    else if (res.cmd == Command::CloseApp) {
+    else if (command.cmd == Command::CloseApp) {
         qDebug() << "Command::CloseApp";
         close();
     }
-    else if (res.cmd == Command::SetTime) {
+    else if (command.cmd == Command::SetTime) {
         qDebug() << "Command::SetTime";
         isRewind_ = true;
-        emit seekRequested(res.param);
-        onPositionChanged(res.param);
+        emit seekRequested(command.param);
+        onPositionChanged(command.param);
     }
-    else if (res.cmd == Command::DisableVoiceControl) {
+    else if (command.cmd == Command::DisableVoiceControl) {
         qDebug() << "Command::DisableVoiceControl";
         audioCommands_->setChecked(false);
-        emit audioCommands_->toggled(false);
     }
-    else if (res.cmd == Command::KeepAspectRatio) {
+    else if (command.cmd == Command::KeepAspectRatio) {
         qDebug() << "Command::KeepAspectRatio";
         sideRatio_->setChecked(true);
-        emit sideRatio_->toggled(true);
     }
-    else if (res.cmd == Command::StretchVideo) {
+    else if (command.cmd == Command::StretchVideo) {
         qDebug() << "Command::StretchVideo";
         sideRatio_->setChecked(false);
-        emit sideRatio_->toggled(false);
+    }
+    else if (command.cmd == Command::Help) {
+        qDebug() << "Command::Help";
+        showHelp();
     }
     else {
         qDebug() << "Command::None";

@@ -172,7 +172,7 @@
          </widget>
         </item>
         <item>
-         <widget class="QPushButton" name="pushButton">
+         <widget class="QPushButton" name="pbOpenFile">
           <property name="text">
            <string/>
           </property>
