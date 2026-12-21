@@ -24,6 +24,7 @@ public:
     bool nextItem();
 
     void addPlayList(const QStringList &playList);
+    void addFolder();
 
 signals:
     void openFile(const QString &file);
@@ -33,7 +34,6 @@ protected:
 
 private slots:
     void on_pbAdd_clicked();
-
     void on_pbAddFolder_clicked();
 
 private:

@@ -143,6 +143,10 @@ bool PlaylistModel::dropMimeData(const QMimeData *data, Qt::DropAction,
 
 // --- Публичный API ---
 void PlaylistModel::addItem(const PlaylistItem &item) {
+    auto it = std::find(items_.begin(), items_.end(), item);
+    if(it != items_.end()){
+        return;
+    }
     beginInsertRows({}, items_.size(), items_.size());
     items_.append(item);
     endInsertRows();
@@ -180,7 +184,14 @@ void PlaylistModel::clear()
         return;
     }
     beginResetModel();
-    items_.clear();
-    playingRow_ = -1;
+    if((playingRow_ == -1) || (playingRow_ >= items_.size())){
+        items_.clear();
+    }
+    else{
+        auto item = items_.at(playingRow_);
+        items_.clear();
+        items_.append(std::move(item));
+        playingRow_ = 0;
+    }
     endResetModel();
 }

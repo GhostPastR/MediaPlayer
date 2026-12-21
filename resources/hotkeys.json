@@ -1,0 +1,23 @@
+{
+  "hotkeys": [
+    { "action": "Воспроизведение / Пауза", "shortcut": "Space" },
+    { "action": "Перемотать вперёд 10 сек", "shortcut": "Right" },
+    { "action": "Перемотать назад 10 сек", "shortcut": "Left" },
+    { "action": "Увеличить громкость", "shortcut": "Up" },
+    { "action": "Уменьшить громкость", "shortcut": "Down" },
+    { "action": "Выключить звук", "shortcut": "M" },
+    { "action": "Включить звук", "shortcut": "Shift+M" },
+    { "action": "Следующее видео", "shortcut": "N" },
+    { "action": "Предыдущее видео", "shortcut": "P" },
+    { "action": "Увеличить скорость", "shortcut": "+" },
+    { "action": "Уменьшить скорость", "shortcut": "-" },
+    { "action": "Развернуть на весь экран", "shortcut": "F" },
+    { "action": "Свернуть окно", "shortcut": "Esc" },
+    { "action": "Справка", "shortcut": "F1" },
+    { "action": "Закрыть приложение", "shortcut": "F12" },
+    { "action": "Открыть плейлист", "shortcut": "F2" },
+    { "action": "Закрыть плейлист", "shortcut": "F3" },
+    { "action": "Добавить файл", "shortcut": "F4" },
+    { "action": "Добавить директорию", "shortcut": "F5" }
+  ]
+}

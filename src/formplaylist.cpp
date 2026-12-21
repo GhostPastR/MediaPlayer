@@ -6,6 +6,7 @@
 #include <QMouseEvent>
 #include <QDebug>
 
+#include "gui/config_gui.h"
 #include "gui/model_playlist/playlistmodel.h"
 #include "gui/model_playlist/removebuttondelegate.h"
 #include "gui/model_playlist/fullrowdropstyle.h"
@@ -246,6 +247,11 @@ void FormPlayList::addPlayList(const QStringList &playList)
     ui->tvPlayList->resizeColumnsToContents();
 }
 
+void FormPlayList::addFolder()
+{
+    on_pbAddFolder_clicked();
+}
+
 void FormPlayList::on_pbAddFolder_clicked()
 {
     QString dir = QFileDialog::getExistingDirectory(
@@ -255,10 +261,7 @@ void FormPlayList::on_pbAddFolder_clicked()
         return;
     }
     QDir directory(dir);
-    QStringList filters;
-    filters << "*.mp3" << "*.wav" << "*.flac" << "*.aac" << "*.ogg" << "*.m4a" << "*.opus"  // аудио
-            << "*.mp4" << "*.mkv" << "*.avi" << "*.mov" << "*.webm" << "*.flv" << "*.wmv" << "*.m4v"; // видео
-    auto mediaFiles = directory.entryList(filters, QDir::Files | QDir::NoDotAndDotDot);
+    auto mediaFiles = directory.entryList(gui::allFormats, QDir::Files | QDir::NoDotAndDotDot);
 
     // Преобразуем в полные пути
     QStringList fullPaths;

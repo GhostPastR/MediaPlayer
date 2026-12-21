@@ -14,8 +14,10 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QTabWidget>
 
 #include "gui/videoglwidget.h"
+#include "gui/helpwidget.h"
 #include "formplaylist.h"
 #include "system/system_function.h"
 #include "controller/voicecontroller.h"
@@ -43,32 +45,6 @@ QString timeConvert(int seconds){
             .arg((seconds % 3600) / 60, 2, 10, QChar('0'))
             .arg(seconds % 60, 2, 10, QChar('0'));
 }
-
-struct HotkeyInfo {
-    QString action;    // "Воспроизведение / Пауза"
-    QString shortcut;  // "Space"
-};
-
-QList<HotkeyInfo> hotkeys = {
-    {"Воспроизведение / Пауза", "Space"},
-    {"Перемотать вперёд 10 сек", "Right"},
-    {"Перемотать назад 10 сек", "Left"},
-    {"Увеличить громкость", "Up"},
-    {"Уменьшить громкость", "Down"},
-    {"Выключить звук", "M"},
-    {"Включить звук", "Shift+M"},
-    {"Следующее видео", "N"},
-    {"Предыдущее видео", "P"},
-    {"Увеличить скорость", "+"},
-    {"Уменьшить скорость", "-"},
-    {"Развернуть на весь экран", "F"},
-    {"Свернуть окно", "Esc"},
-    {"Закрыть приложение", "Ctrl+Q"},
-    {"Открыть плейлист", "Ctrl+P"},
-    {"Закрыть плейлист", "Ctrl+Shift+P"},
-    {"Добавить файл", "Ctrl+O"},
-    {"Добавить директорию", "Ctrl+D"},
-};
 
 Widget::Widget(QWidget *parent)
     : QWidget(parent)
@@ -273,21 +249,10 @@ void Widget::init(const QStringList &listFile)
     }
     menu->addSeparator();
     {
-        auto helpMenu = menu->addMenu("Справка");
-        helpMenu->setIcon(emptyIcon);
-
-        {
-            auto action = helpMenu->addAction("Голосовые команды");
-            action->setIcon(emptyIcon);
-            connect(action, &QAction::triggered, this, &Widget::showCommandHelp);
-        }
-        {
-            auto action = helpMenu->addAction("Горячие клавиши");
-            connect(action, &QAction::triggered, this, &Widget::showHotkeysHelp);
-        }
+        auto action = menu->addAction("Справка");
+        action->setIcon(emptyIcon);
+        connect(action, &QAction::triggered, this, &Widget::showHelp);
     }
-
-//    menu->addAction("Горячие клавиши");
 
     ui->settingsButton->setMenu(menu);
 }
@@ -409,33 +374,62 @@ bool Widget::eventFilter(QObject *watched, QEvent *event)
             return true;
         }
         if((keyEvent->key() == Qt::Key_M) && !(keyEvent->modifiers() & Qt::ShiftModifier)){
+            emit ui->pbSound->toggled(true);
             return true;
         }
         if((keyEvent->key() == Qt::Key_M) && (keyEvent->modifiers() & Qt::ShiftModifier)){
+            emit ui->pbSound->toggled(false);
             return true;
         }
         if(keyEvent->key() == Qt::Key_N){
+            on_pbNextItem_clicked();
             return true;
         }
         if(keyEvent->key() == Qt::Key_P){
+            on_pbBackItem_clicked();
             return true;
         }
         if ((keyEvent->key() == Qt::Key_Plus) ||
             ((keyEvent->key() == Qt::Key_Equal) && (keyEvent->modifiers() & Qt::ShiftModifier))) {
+            const auto speed = std::clamp(speedVideo_ + 0.5, 0.5, 4.0);
+            selectSpeedFromParam(speed);
             return true;
         }
         else if (keyEvent->key() == Qt::Key_Minus) {
+            const auto speed = std::clamp(speedVideo_ - 0.5, 0.5, 4.0);
+            selectSpeedFromParam(speed);
             return true;
         }
         if(keyEvent->key() == Qt::Key_F){
+            showMaximized();
             return true;
         }
         if(keyEvent->key() == Qt::Key_Escape){
+            showMinimized();
             return true;
         }
-
         if((keyEvent->key() == Qt::Key_F1) && !keyEvent->isAutoRepeat()){
-//            on_pushButton_clicked();
+            showHelp();
+            return true;
+        }
+        if((keyEvent->key() == Qt::Key_F12) && !keyEvent->isAutoRepeat()){
+            close();
+            return true;
+        }
+        if((keyEvent->key() == Qt::Key_F2) && !keyEvent->isAutoRepeat()){
+            emit ui->pbListFile->toggled(true);
+            return true;
+        }
+        if((keyEvent->key() == Qt::Key_F3) && !keyEvent->isAutoRepeat()){
+            emit ui->pbListFile->toggled(false);
+            return true;
+        }
+        if((keyEvent->key() == Qt::Key_F4) && !keyEvent->isAutoRepeat()){
+            on_pushButton_clicked();
+            return true;
+        }
+        if((keyEvent->key() == Qt::Key_F5) && !keyEvent->isAutoRepeat()){
+            formPlayList_->addFolder();
             return true;
         }
     }
@@ -677,82 +671,9 @@ void Widget::handleCommand(const QString& text) {
     }
 }
 
-void Widget::showCommandHelp()
+void Widget::showHelp()
 {
-    QFile file("resources/commands.json");
-    if (!file.open(QIODevice::ReadOnly)) {
-        QMessageBox::warning(this, "Ошибка", "Не удалось открыть commands.json");
-        return;
-    }
-
-    QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-    QJsonArray arr = doc.object().value("commands").toArray();
-
-    QString html = "<h2>Голосовые команды</h2>";
-    html += "<table border='1' cellpadding='6' cellspacing='0' width='100%'>";
-    html += "<tr><th>Команда</th><th>Описание</th><th>Примеры</th></tr>";
-
-    for (const QJsonValue& v : arr) {
-        QJsonObject obj = v.toObject();
-        QString name = obj.value("command").toString();
-        QString desc = obj.value("description").toString();
-
-        QStringList examples;
-        for (const QJsonValue& e : obj.value("examples").toArray())
-            examples << e.toString();
-        if (examples.isEmpty()) {
-            for (const QJsonValue& p : obj.value("phrases").toArray())
-                examples << p.toString();
-        }
-
-        html += QString("<tr><td><b>%1</b></td><td>%2</td><td>%3</td></tr>")
-                    .arg(name, desc, examples.join(", "));
-    }
-
-    html += "</table>";
-
-    QDialog dialog(this);
-    dialog.setWindowTitle("Голосовые команды");
-    dialog.resize(700, 500);
-
-    QVBoxLayout* layout = new QVBoxLayout(&dialog);
-    QTextBrowser* browser = new QTextBrowser(&dialog);
-    browser->setHtml(html);
-    layout->addWidget(browser);
-
-    QPushButton* closeBtn = new QPushButton("Закрыть", &dialog);
-    connect(closeBtn, &QPushButton::clicked, &dialog, &QDialog::accept);
-    layout->addWidget(closeBtn, 0, Qt::AlignRight);
-
-    dialog.exec();
-}
-
-void Widget::showHotkeysHelp()
-{
-    QString html = "<h2>Горячие клавиши</h2>";
-    html += "<table border='1' cellpadding='6' cellspacing='0' width='100%'>";
-    html += "<tr><th>Действие</th><th>Клавиша</th></tr>";
-
-    // 👇 Ваш список hotkeys
-    for (const auto& hk : hotkeys) {
-        html += QString("<tr><td>%1</td><td><b>%2</b></td></tr>")
-                    .arg(hk.action, hk.shortcut);
-    }
-
-    html += "</table>";
-
-    QDialog dialog(this);
-    dialog.setWindowTitle("Горячие клавиши");
-    dialog.resize(600, 400);
-
-    QVBoxLayout* layout = new QVBoxLayout(&dialog);
-    QTextBrowser* browser = new QTextBrowser(&dialog);
-    browser->setHtml(html);
-    layout->addWidget(browser);
-
-    QPushButton* closeBtn = new QPushButton("Закрыть", &dialog);
-    connect(closeBtn, &QPushButton::clicked, &dialog, &QDialog::accept);
-    layout->addWidget(closeBtn, 0, Qt::AlignRight);
-
+    HelpWidget dialog(this);
+    dialog.init();
     dialog.exec();
 }

@@ -249,3 +249,80 @@ QTableView::item:focus {
     border: none;
     outline: none;
 }
+
+/* ===== QTabWidget ===== */
+QTabWidget::pane {
+    background-color: #1e1e1e;
+    border: 1px solid #3a3a3a;
+    border-radius: 6px;
+    top: -1px;               /* чтобы панель примыкала к вкладкам */
+}
+
+QTabBar::tab {
+    background-color: #2a2a2a;
+    color: #b0b0b0;
+    border: 1px solid #3a3a3a;
+    border-bottom: none;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+    padding: 6px 14px;
+    margin-right: 2px;
+    min-width: 60px;
+}
+
+QTabBar::tab:hover {
+    background-color: #3a3a3a;
+    color: #e0e0e0;
+    border-color: #4a4a4a;
+}
+
+QTabBar::tab:selected {
+    background-color: #1e1e1e;   /* сливается с панелью */
+    color: #ffffff;
+    border-color: #3a3a3a;
+    border-bottom: 1px solid #1e1e1e;  /* скрываем нижнюю границу */
+}
+
+QTabBar::tab:selected:hover {
+    background-color: #1e1e1e;
+}
+
+QTabBar::tab:disabled {
+    background-color: #252525;
+    color: #555;
+    border-color: #2d2d2d;
+}
+
+/* Кнопки закрытия вкладок (если включены) */
+QTabBar::close-button {
+    image: url(:/images/close_small.svg);  /* или none, если не нужно */
+    subcontrol-position: right;
+    padding: 2px;
+    border-radius: 3px;
+}
+
+QTabBar::close-button:hover {
+    background-color: #3a3a3a;
+}
+
+/* Кнопки прокрутки вкладок (если вкладок много) */
+QTabBar::scroller {
+    width: 16px;
+}
+
+QTabBar QToolButton {
+    background-color: #2a2a2a;
+    border: 1px solid #3a3a3a;
+    border-radius: 4px;
+    color: #e0e0e0;
+}
+
+QTabBar QToolButton:hover {
+    background-color: #3a3a3a;
+    border-color: #4a4a4a;
+}
+
+QTabBar QToolButton:pressed {
+    background-color: #2196F3;
+    border-color: #2196F3;
+}

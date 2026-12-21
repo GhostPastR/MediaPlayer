@@ -82,5 +82,6 @@ private:
     void selectSpeedFromParam(double param);
     void showCommandHelp();
     void showHotkeysHelp();
+    void showHelp();
 };
 #endif // WIDGET_H

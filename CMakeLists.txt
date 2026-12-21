@@ -47,6 +47,7 @@ add_executable(MediaPlayer
     src/decoders/device/processordelegate.cpp
     src/decoders/device/processordelegate.h
 
+    src/gui/config_gui.h
     src/gui/model_playlist/struct_model.h
     src/gui/model_playlist/playlistmodel.cpp
     src/gui/model_playlist/playlistmodel.h
@@ -67,6 +68,8 @@ add_executable(MediaPlayer
     src/gui/seekslider.h
     src/gui/videoglwidget.cpp
     src/gui/videoglwidget.h
+    src/gui/helpwidget.cpp
+    src/gui/helpwidget.h
 
     src/controller/patternspeed.cpp
     src/controller/patternspeed.h
@@ -152,6 +155,12 @@ add_custom_command(TARGET MediaPlayer POST_BUILD
         "${CMAKE_SOURCE_DIR}/resources/commands.json"
         "$<TARGET_FILE_DIR:MediaPlayer>/resources/commands.json"
     COMMENT "Copying commands.json to output directory"
+)
+
+add_custom_command(TARGET MediaPlayer POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/resources/hotkeys.json"
+        "$<TARGET_FILE_DIR:MediaPlayer>/resources/hotkeys.json"
 )
 
 add_custom_command(TARGET MediaPlayer POST_BUILD
