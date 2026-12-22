@@ -326,3 +326,16 @@ QTabBar QToolButton:pressed {
     background-color: #2196F3;
     border-color: #2196F3;
 }
+
+/* ===== Всплывающая подсказка (значение слайдера) ===== */
+QToolTip#sliderTime{
+    background-color: #2d2d2d;
+    color: #e0e0e0;
+    border: 1px solid #3a3a3a;
+    border-radius: 4px;
+    padding: 3px 8px;
+    font-family: "Segoe UI", "Roboto", sans-serif;
+    font-size: 12px;
+    min-width: 100px;
+    min-height: 24px;
+}

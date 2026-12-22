@@ -28,6 +28,7 @@ public:
 
 signals:
     void openFile(const QString &file);
+    void stopPlayback(bool empty);
 
 protected:
     bool eventFilter(QObject *obj, QEvent *ev) override;

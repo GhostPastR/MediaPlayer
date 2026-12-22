@@ -4,6 +4,7 @@
 #include <QFileDialog>
 #include <QStandardPaths>
 #include <QMouseEvent>
+#include <QMessageBox>
 #include <QDebug>
 
 #include "gui/config_gui.h"
@@ -36,9 +37,12 @@ FormPlayList::~FormPlayList()
 
 void FormPlayList::priorItem()
 {
-    const auto row = model_->currentPlayingRow();
+    auto row = model_->currentPlayingRow();
     const auto flag = model_->setCurrentPlayingRow(row - 1);
     if(flag){
+        if(row == -1){
+            row = 0;
+        }
         const auto &item = model_->itemAt(row);
         openFile(item.url.toString());
         playingRowDelegate_->setPlayingRow(row, ui->tvPlayList);
@@ -48,9 +52,12 @@ void FormPlayList::priorItem()
 
 bool FormPlayList::nextItem()
 {
-    const auto row = model_->currentPlayingRow();
+    auto row = model_->currentPlayingRow();
     const auto flag = model_->setCurrentPlayingRow(row + 1);
     if(flag){
+        if(row == -1){
+            row = 0;
+        }
         const auto &item = model_->itemAt(row);
         openFile(item.url.toString());
         playingRowDelegate_->setPlayingRow(row, ui->tvPlayList);
@@ -116,7 +123,18 @@ bool FormPlayList::eventFilter(QObject *obj, QEvent *ev)
             int rowToRemove = pressedRow_;
             clearPressed();
             if (me->button() == Qt::LeftButton && onSameCell) {
-                model_->removeRow(rowToRemove);
+                QMessageBox::StandardButton reply = QMessageBox::question(
+                        this,
+                        gui::TextMessageBoxTitleDelete,
+                        gui::TextMessageBoxText,
+                        QMessageBox::Yes | QMessageBox::No,
+                        QMessageBox::No
+                    );
+                if (reply == QMessageBox::Yes) {
+                    model_->removeRow(rowToRemove);
+                    ui->tvPlayList->resizeColumnsToContents();
+                    emit stopPlayback(model_->rowCount() == 0);
+                }
             }
             return true;
         }
@@ -156,6 +174,11 @@ void FormPlayList::on_pbAdd_clicked()
         return;
     }
     addPlayList(fileNames);
+}
+
+void FormPlayList::on_pbAddFolder_clicked()
+{
+    addFolder();
 }
 
 void FormPlayList::init(const std::vector<PlaylistItem> &playList)
@@ -269,11 +292,6 @@ void FormPlayList::addPlayList(const QStringList &playList)
 }
 
 void FormPlayList::addFolder()
-{
-    on_pbAddFolder_clicked();
-}
-
-void FormPlayList::on_pbAddFolder_clicked()
 {
     QString dir = QFileDialog::getExistingDirectory(
                 this,

@@ -18,6 +18,7 @@ class VideoGLWidget;
 class QHBoxLayout;
 class VoiceController;
 class QMenu;
+class QLabel;
 
 using TimerPtr = std::unique_ptr<QTimer>;
 
@@ -74,7 +75,9 @@ private:
     QAction* sideRatio_{};
 
     CommandParser parser_;
+    QLabel *valueTime_{};
 
+    void initMenu();
     void openVideo();
     void closeVideo();
     void playOnStop(bool flag);
@@ -83,5 +86,6 @@ private:
     void showCommandHelp();
     void showHotkeysHelp();
     void showHelp();
+    void resetTimer();
 };
 #endif // WIDGET_H

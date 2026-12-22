@@ -9,14 +9,20 @@ class SeekSlider : public QSlider
 {
     Q_OBJECT
 public:
-    explicit SeekSlider(QWidget *parent = nullptr) : QSlider(parent) {}
+    explicit SeekSlider(QWidget *parent = nullptr);
 
 signals:
     void clickedAt(int value);
+    void hoverValueChanged(const QPoint &sliderLocalPos, int value);
+    void hoverLeft();
 
 protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
+    void leaveEvent(QEvent *event) override;
+
+private:
+    int valueFromPos(const QPoint &pos) const;
 };
 
 #endif // SEEKSLIDER_H

@@ -24,6 +24,7 @@
 constexpr int TimeIntervalMSec = 100;
 constexpr int MaxAudioVolume = 100;
 constexpr int StepTime = 10;
+constexpr int TabSlider = 10;
 
 const QSize SizeControlButton(32, 32);
 const QSize SizeToolButton(28, 28);
@@ -39,7 +40,7 @@ const QString NameOpenFileButton = "openFileButton";
 const QString NamePlaylistButton = "playlistButton";
 const QString NameSoundButton = "soundButton";
 const QString NameSettingsButton = "settingsButton";
-
+const QString NameSliderTime = "sliderTime";
 
 QString timeConvert(int seconds){
     return QString("%1:%2.%3")
@@ -100,6 +101,14 @@ void Widget::init(const QStringList &listFile)
         file_ = file;
         start();
     });
+    connect(formPlayList_, &FormPlayList::stopPlayback, this, [this](bool empty) {
+        if(empty){
+            closeVideo();
+        }
+        else{
+            formPlayList_->nextItem();
+        }
+    });
     if(!listFile.empty()){
         file_ = listFile.front();
     }
@@ -108,6 +117,37 @@ void Widget::init(const QStringList &listFile)
         isRewind_ = true;
         emit seekRequested(value);
     });
+    connect(ui->sliderTime, &SeekSlider::hoverValueChanged, this,
+            [this](const QPoint &sliderLocalPos, int value) {
+        if(!valueTime_){
+            valueTime_ = new QLabel(this);
+            valueTime_->setObjectName(NameSliderTime);
+        }
+        valueTime_->setText(timeConvert(value));
+        valueTime_->adjustSize();
+
+        QPoint cursor = ui->sliderTime->mapTo(this, sliderLocalPos);
+
+        int x = cursor.x() - valueTime_->width() / 2;
+        int y = ui->sliderTime->mapTo(this, QPoint(0, 0)).y()
+                - valueTime_->height() - TabSlider;
+
+        // Ограничение по горизонтали
+        x = qBound(0, x, width() - valueTime_->width());
+        // Ограничение по вертикали (если родитель невысокий)
+        y = qBound(0, y, height() - valueTime_->height());
+
+        valueTime_->move(x, y);
+        valueTime_->show();
+        valueTime_->raise();
+    });
+
+    connect(ui->sliderTime, &SeekSlider::hoverLeft, this, [this] {
+        if(valueTime_){
+            valueTime_->hide();
+        }
+    });
+
 
     ui->pbPlay->setObjectName(NamePlayButton);
     ui->pbPlay->setIcon(QIcon(gui::IconNamePlay));
@@ -171,86 +211,7 @@ void Widget::init(const QStringList &listFile)
     ui->settingsButton->setIconSize(SizeToolButton);
     ui->settingsButton->setPopupMode(QToolButton::InstantPopup);
 
-    QMenu *menu = new QMenu(ui->settingsButton);
-
-    QPixmap transparent(SizeEmptyIcon);
-    transparent.fill(Qt::transparent);
-    QIcon emptyIcon(transparent);
-
-    // --- Подменю «Скорость» ---
-    {
-        speedMenu_ = menu->addMenu(gui::TextSpeed);
-        speedMenu_->setIcon(emptyIcon);
-        QActionGroup *speedGroup = new QActionGroup(this);
-        speedGroup->setExclusive(true);
-
-        for (const auto &s : gui::Speeds) {
-            QAction *a = speedMenu_->addAction(QString::fromUtf8(s.label));
-            a->setCheckable(true);
-            a->setData(s.value);
-            speedGroup->addAction(a);
-            if (qFuzzyCompare(s.value, 1.0)){
-                a->setChecked(true);   // текущая скорость по умолчанию
-            }
-        }
-
-        connect(speedGroup, &QActionGroup::triggered, this, [this](QAction *a) {
-            double speed = a->data().toDouble();
-            speedVideo_ = speed;
-            if(decoder_){
-                decoder_->setSpeed(speedVideo_, ui->sliderTime->value());
-            }
-        });
-    }
-
-    menu->addSeparator();
-//    menu->addAction("gui::TextSubtitles");         // если есть
-
-    // --- Флажок «Соотношение сторон» ---
-    {
-        sideRatio_ = menu->addAction(gui::TextMaintainBalanceBetweenSides);
-        sideRatio_->setCheckable(true);
-        sideRatio_->setChecked(true);
-        connect(sideRatio_, &QAction::toggled, this, [this](bool checked) {
-            qDebug() << "sideRatio_" << checked;
-            if (checked) {
-                videoWidget_->setAspectMode(AspectMode::Letterbox);
-            }
-            else {
-                videoWidget_->setAspectMode(AspectMode::Stretch);
-            }
-        });
-    }
-
-    {
-        audioCommands_ = menu->addAction(gui::TextTurnOnOffAudioCommands);
-        audioCommands_->setCheckable(true);
-        audioCommands_->setChecked(false);
-        connect(audioCommands_, &QAction::toggled, this, [this](bool checked) {
-            qDebug() << "audioCommands_" << checked;
-            isVoiceControl_ = checked;
-            if(isVoiceControl_){
-                voiceController_.reset(new VoiceController(gui::PathModel));
-                voiceController_->setCommand([this](const QString& text) {
-                    qDebug() << text;
-                    auto res = parser_.parseWithParam(text.toStdString());
-                    handleCommand(res);
-                });
-                voiceController_->start();
-            }
-            else{
-                voiceController_.reset();
-            }
-        });
-    }
-    menu->addSeparator();
-    {
-        auto action = menu->addAction(gui::TextHelp);
-        action->setIcon(emptyIcon);
-        connect(action, &QAction::triggered, this, &Widget::showHelp);
-    }
-
-    ui->settingsButton->setMenu(menu);
+    initMenu();
 }
 
 void Widget::start()
@@ -303,32 +264,8 @@ void Widget::start()
 
     on_audioVolume_sliderMoved(MaxAudioVolume);
 
-    if(!timer_){
-        timer_ = std::make_unique<QTimer>();
-        timer_->setInterval(TimeIntervalMSec);
-        connect(timer_.get(), &QTimer::timeout, this, [this]() {
-            if(!isPaused_ && decoder_){
-                const auto sec = decoder_->getSecond();
-                if(sec > durationVideo_){
-                    if(!formPlayList_->nextItem()){
-                        closeVideo();
-                    }
-                }
-                const auto sliderTime = ui->sliderTime->value();
-                if(isRewind_){
-                    if((sliderTime < (sec + 1)) && (sliderTime > (sec - 1))){
-                        isRewind_ = false;
-                        onPositionChanged(sec);
-                    }
-                }
-                else{
-                    onPositionChanged(sec);
-                }
+    resetTimer();
 
-            }
-        });
-        timer_->start();
-    }
     isPaused_ = false;
     playOnStop(true);
     videoWidget_->setCoverArt(decoder_->extractCoverArt());
@@ -487,6 +424,90 @@ void Widget::on_pbBackItem_clicked()
     formPlayList_->priorItem();
 }
 
+void Widget::initMenu()
+{
+    QMenu *menu = new QMenu(ui->settingsButton);
+
+    QPixmap transparent(SizeEmptyIcon);
+    transparent.fill(Qt::transparent);
+    QIcon emptyIcon(transparent);
+
+    // --- Подменю «Скорость» ---
+    {
+        speedMenu_ = menu->addMenu(gui::TextSpeed);
+        speedMenu_->setIcon(emptyIcon);
+        QActionGroup *speedGroup = new QActionGroup(this);
+        speedGroup->setExclusive(true);
+
+        for (const auto &s : gui::Speeds) {
+            QAction *a = speedMenu_->addAction(QString::fromUtf8(s.label));
+            a->setCheckable(true);
+            a->setData(s.value);
+            speedGroup->addAction(a);
+            if (qFuzzyCompare(s.value, 1.0)){
+                a->setChecked(true);   // текущая скорость по умолчанию
+            }
+        }
+
+        connect(speedGroup, &QActionGroup::triggered, this, [this](QAction *a) {
+            double speed = a->data().toDouble();
+            speedVideo_ = speed;
+            if(decoder_){
+                decoder_->setSpeed(speedVideo_, ui->sliderTime->value());
+            }
+        });
+    }
+
+    menu->addSeparator();
+//    menu->addAction("gui::TextSubtitles");         // если есть
+
+    // --- Флажок «Соотношение сторон» ---
+    {
+        sideRatio_ = menu->addAction(gui::TextMaintainBalanceBetweenSides);
+        sideRatio_->setCheckable(true);
+        sideRatio_->setChecked(true);
+        connect(sideRatio_, &QAction::toggled, this, [this](bool checked) {
+            qDebug() << "sideRatio_" << checked;
+            if (checked) {
+                videoWidget_->setAspectMode(AspectMode::Letterbox);
+            }
+            else {
+                videoWidget_->setAspectMode(AspectMode::Stretch);
+            }
+        });
+    }
+
+    {
+        audioCommands_ = menu->addAction(gui::TextTurnOnOffAudioCommands);
+        audioCommands_->setCheckable(true);
+        audioCommands_->setChecked(false);
+        connect(audioCommands_, &QAction::toggled, this, [this](bool checked) {
+            qDebug() << "audioCommands_" << checked;
+            isVoiceControl_ = checked;
+            if(isVoiceControl_){
+                voiceController_.reset(new VoiceController(gui::PathModel));
+                voiceController_->setCommand([this](const QString& text) {
+                    qDebug() << text;
+                    auto res = parser_.parseWithParam(text.toStdString());
+                    handleCommand(res);
+                });
+                voiceController_->start();
+            }
+            else{
+                voiceController_.reset();
+            }
+        });
+    }
+    menu->addSeparator();
+    {
+        auto action = menu->addAction(gui::TextHelp);
+        action->setIcon(emptyIcon);
+        connect(action, &QAction::triggered, this, &Widget::showHelp);
+    }
+
+    ui->settingsButton->setMenu(menu);
+}
+
 void Widget::openVideo()
 {
     const auto path = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
@@ -522,6 +543,7 @@ void Widget::closeVideo()
     decoder_.reset();
     decodeThread_.reset();
     timer_.reset();
+    videoWidget_->closeVideo();
 }
 
 void Widget::playOnStop(bool flag)
@@ -550,7 +572,8 @@ void Widget::selectSpeedFromParam(double param)
     }
 }
 
-void Widget::handleCommand(const CommandParser::Result &command) {
+void Widget::handleCommand(const CommandParser::Result &command)
+{
     if (command.cmd == Command::Stop) {
         qDebug() << "Command::Stop";
         isPaused_ = true;
@@ -668,4 +691,34 @@ void Widget::showHelp()
     HelpWidget dialog(this);
     dialog.init();
     dialog.exec();
+}
+
+void Widget::resetTimer()
+{
+    if(!timer_){
+        timer_ = std::make_unique<QTimer>();
+        timer_->setInterval(TimeIntervalMSec);
+        connect(timer_.get(), &QTimer::timeout, this, [this]() {
+            if(!isPaused_ && decoder_){
+                const auto sec = decoder_->getSecond();
+                if(sec > durationVideo_){
+                    if(!formPlayList_->nextItem()){
+                        closeVideo();
+                    }
+                }
+                const auto sliderTime = ui->sliderTime->value();
+                if(isRewind_){
+                    if((sliderTime < (sec + 1)) && (sliderTime > (sec - 1))){
+                        isRewind_ = false;
+                        onPositionChanged(sec);
+                    }
+                }
+                else{
+                    onPositionChanged(sec);
+                }
+
+            }
+        });
+        timer_->start();
+    }
 }

@@ -27,6 +27,7 @@ public:
     void submitFrame(const AVFrame* frame);
     void setCoverArt(QImage art);
     void setAspectMode(AspectMode mode);
+    void closeVideo();
 
 protected:
     void initializeGL() override;

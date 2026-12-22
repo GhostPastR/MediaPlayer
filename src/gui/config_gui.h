@@ -48,6 +48,8 @@ const QString TextMaintainBalanceBetweenSides = QObject::tr("Сохранять 
 const QString TextTurnOnOffAudioCommands = QObject::tr("Вкл/Выкл Аудио команды");
 const QString TextHelp = QObject::tr("Справка");
 const QString TextDirect = QObject::tr("Выберите директорию");
+const QString TextMessageBoxTitleDelete = QObject::tr("Удаление");
+const QString TextMessageBoxText = QObject::tr("Остановить воспроизведение?");
 
 const QString CommandsJson = QStringLiteral("resources/commands.json");
 const QString NumbersJson = QStringLiteral("resources/numbers.json");

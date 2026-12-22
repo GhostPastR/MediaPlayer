@@ -91,6 +91,15 @@ void VideoGLWidget::setAspectMode(AspectMode mode)
     update();
 }
 
+void VideoGLWidget::closeVideo()
+{
+    {
+        std::lock_guard lock(mutex_);
+        mode_ = Mode::Empty;
+    }
+    update();
+}
+
 void VideoGLWidget::initializeGL()
 {
     initializeOpenGLFunctions();
@@ -116,6 +125,7 @@ void VideoGLWidget::paintGL()
         glViewport(0, 0, width() * devicePixelRatio(), height() * devicePixelRatio());
         glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
+        return;
     }
 
     if (m == Mode::Art) {
