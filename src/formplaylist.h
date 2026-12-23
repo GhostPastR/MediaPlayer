@@ -22,13 +22,14 @@ public:
 
     void priorItem();
     bool nextItem();
+    void currentPlayItem();
 
     void addPlayList(const QStringList &playList);
     void addFolder();
 
 signals:
     void openFile(const QString &file);
-    void stopPlayback(bool empty);
+    void stopPlayback();
 
 protected:
     bool eventFilter(QObject *obj, QEvent *ev) override;
@@ -47,6 +48,10 @@ private:
     bool pressedOnRemove_{};
 
     void init(const std::vector<PlaylistItem> &playList);
+    void playItem(int row);
+    void clearPressed();
+    void mousePress(QModelIndex modelIndex);
+    void mouseRelease(QModelIndex modelIndex, int rowToRemove);
 };
 
 #endif // FORMPLAYLIST_H

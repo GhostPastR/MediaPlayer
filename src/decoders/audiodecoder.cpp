@@ -66,6 +66,9 @@ void AudioDecoder::setVolume(float volume)
     if(audioDevice_){
         audioDevice_->setVolume(volume);
     }
+    else{
+        volumeAudio_ = volume;
+    }
 }
 
 void AudioDecoder::stop()
@@ -171,6 +174,7 @@ void AudioDecoder::decoder()
     pd.setSpeed(speed_.load());
 
     audioDevice_ = std::make_unique<AudioDevice>(context_.codec->sample_rate);
+    audioDevice_->setVolume(volumeAudio_);
 
     Frame frame;
     Frame fltFrame;

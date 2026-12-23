@@ -67,11 +67,10 @@ const QString IconNameClosePlaylist = QStringLiteral(":/images/close_playlist.sv
 const QString IconNameSound = QStringLiteral(":/images/sound.svg");
 const QString IconNameMute = QStringLiteral(":/images/mute.svg");
 const QString IconNameSettings = QStringLiteral(":/images/settings.svg");
-
 const QString IconNameFolder = QStringLiteral(":/images/folder.svg");
 const QString IconNameAddPlaylist = QStringLiteral(":/images/add_playlist.svg");
 const QString IconNameClearPlaylist = QStringLiteral(":/images/clear_playlist.svg");
-
+const QString IconNameSoundOn = QStringLiteral(":/images/sound_on.svg");
 
 const QString PathModel = QStringLiteral("resources/models/vosk-model-small-ru");
 

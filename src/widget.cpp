@@ -11,6 +11,7 @@
 #include <QSplitter>
 #include <QTextBrowser>
 #include <QMessageBox>
+#include <QKeyEvent>
 
 #include "gui/videoglwidget.h"
 #include "gui/helpwidget.h"
@@ -101,13 +102,8 @@ void Widget::init(const QStringList &listFile)
         file_ = file;
         start();
     });
-    connect(formPlayList_, &FormPlayList::stopPlayback, this, [this](bool empty) {
-        if(empty){
-            closeVideo();
-        }
-        else{
-            formPlayList_->nextItem();
-        }
+    connect(formPlayList_, &FormPlayList::stopPlayback, this, [this]() {
+        closeVideo();
     });
     if(!listFile.empty()){
         file_ = listFile.front();
@@ -194,15 +190,16 @@ void Widget::init(const QStringList &listFile)
     connect(ui->pbSound, &QPushButton::toggled, this, [this](bool checked) {
         if (checked) {
             volumeAudio_ = ui->audioVolume->value();
-            on_audioVolume_sliderMoved(0);
+            setAudioVolume(0);
             ui->audioVolume->setValue(0);
-            ui->pbSound->setIcon(QIcon(gui::IconNameMute));
         }
         else {
-            on_audioVolume_sliderMoved(volumeAudio_);
+            setAudioVolume(volumeAudio_);
             ui->audioVolume->setValue(volumeAudio_);
-            ui->pbSound->setIcon(QIcon(gui::IconNameSound));
         }
+    });
+    connect(ui->audioVolume, &AudioSlider::clickedAt, this, [this](int value) {
+        setAudioVolume(value);
     });
 
 
@@ -262,7 +259,7 @@ void Widget::start()
 
     decoder_->setSpeed(speedVideo_, -1);
 
-    on_audioVolume_sliderMoved(MaxAudioVolume);
+    setAudioVolume(ui->audioVolume->value());
 
     resetTimer();
 
@@ -381,17 +378,12 @@ void Widget::on_sliderTime_sliderMoved(int position)
 
 void Widget::on_audioVolume_sliderMoved(int position)
 {
-    if(decoder_){
-        qDebug() << position;
-        auto volume = static_cast<float>(position) / MaxAudioVolume;
-        decoder_->setVolume(volume);
+    if(position > 0){
+        volumeAudio_ = ui->audioVolume->value();
     }
-    if (position == 0) {
-        ui->pbSound->setIcon(QIcon(gui::IconNameMute));
-    }
-    else {
-        ui->pbSound->setIcon(QIcon(gui::IconNameSound));
-    }
+    setAudioVolume(position);
+    const QSignalBlocker blocker(ui->pbSound);
+    ui->pbSound->setChecked(position == 0);
 }
 
 void Widget::on_pbBack_clicked()
@@ -720,5 +712,18 @@ void Widget::resetTimer()
             }
         });
         timer_->start();
+    }
+}
+
+void Widget::setAudioVolume(int volume)
+{
+    if(decoder_){
+        decoder_->setVolume(static_cast<float>(volume) / MaxAudioVolume);
+    }
+    if (volume == 0) {
+        ui->pbSound->setIcon(QIcon(gui::IconNameMute));
+    }
+    else {
+        ui->pbSound->setIcon(QIcon(gui::IconNameSound));
     }
 }

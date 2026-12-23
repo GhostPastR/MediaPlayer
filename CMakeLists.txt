@@ -64,6 +64,8 @@ add_executable(MediaPlayer
     src/gui/glclass/glshot.cpp
     src/gui/glclass/glshot.h
 
+    src/gui/audioslider.cpp
+    src/gui/audioslider.h
     src/gui/seekslider.cpp
     src/gui/seekslider.h
     src/gui/videoglwidget.cpp

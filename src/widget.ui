@@ -153,7 +153,7 @@
          </widget>
         </item>
         <item>
-         <widget class="QSlider" name="audioVolume">
+         <widget class="AudioSlider" name="audioVolume">
           <property name="maximumSize">
            <size>
             <width>100</width>
@@ -196,7 +196,12 @@
   <customwidget>
    <class>SeekSlider</class>
    <extends>QSlider</extends>
-   <header location="global">gui/seekslider.h</header>
+   <header>gui/seekslider.h</header>
+  </customwidget>
+  <customwidget>
+   <class>AudioSlider</class>
+   <extends>QSlider</extends>
+   <header location="global">gui/audioslider.h</header>
   </customwidget>
  </customwidgets>
  <resources/>

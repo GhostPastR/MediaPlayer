@@ -3,6 +3,12 @@
 #include <QMimeData>
 #include <QColor>
 
+const QColor BackgroundTrackPlaying = QColor("#1e2d3a");
+const QColor colorTrackPlaying = QColor("#4facfe");
+
+const QString TimeFormat = "hh:mm:ss";
+const QString KeyDragDrop = "application/x-playlist-row";
+
 PlaylistModel::PlaylistModel(QObject *parent) : QAbstractTableModel(parent) {
 
 }
@@ -23,26 +29,28 @@ bool PlaylistModel::setCurrentPlayingRow(int row)
     int old = playingRow_;
     playingRow_ = row;
     // Обновляем старую и новую строку
-    if (old >= 0 && old < items_.size()){
+    if ((old >= 0) && (old < items_.size())){
         emit dataChanged(index(old, 0), index(old, ColCount - 1));
     }
-    if (playingRow_ >= 0 && playingRow_ < items_.size()){
-        emit dataChanged(index(playingRow_, 0),
-                         index(playingRow_, ColCount - 1));
+    if ((playingRow_ >= 0) && (playingRow_ < items_.size())){
+        emit dataChanged(index(playingRow_, 0), index(playingRow_, ColCount - 1));
     }
     return true;
 }
 
 // --- Обязательные методы ---
-int PlaylistModel::rowCount(const QModelIndex &parent) const {
+int PlaylistModel::rowCount(const QModelIndex &parent) const
+{
     return parent.isValid() ? 0 : items_.size();
 }
 
-int PlaylistModel::columnCount(const QModelIndex &parent) const {
+int PlaylistModel::columnCount(const QModelIndex &parent) const
+{
     return parent.isValid() ? 0 : ColCount;
 }
 
-QVariant PlaylistModel::data(const QModelIndex &index, int role) const {
+QVariant PlaylistModel::data(const QModelIndex &index, int role) const
+{
     if (!index.isValid()){
         return {};
     }
@@ -53,20 +61,20 @@ QVariant PlaylistModel::data(const QModelIndex &index, int role) const {
         case ColTitle:
             return it.title;
         case ColDuration:
-            return it.duration.toString("hh:mm:ss");
+            return it.duration.toString(TimeFormat);
         }
     }
-    if (role == Qt::TextAlignmentRole && index.column() == ColDuration){
+    if ((role == Qt::TextAlignmentRole) && (index.column() == ColDuration)){
         return int(Qt::AlignCenter);
     }
     // --- Роль для цвета текста «играющего» трека ---
-    if (role == Qt::ForegroundRole && isPlaying && index.column() != ColRemove){
-        return QColor("#4FACFE");   // акцентный цвет (как градиент play)
+    if ((role == Qt::ForegroundRole) && isPlaying && (index.column() != ColRemove)){
+        return colorTrackPlaying;   // акцентный цвет (как градиент play)
     }
 
     // --- Роль для фона «играющего» трека ---
-    if (role == Qt::BackgroundRole && isPlaying && index.column() != ColRemove){
-        return QColor("#1e2d3a");   // мягкий акцентный фон
+    if ((role == Qt::BackgroundRole) && isPlaying && (index.column() != ColRemove)){
+        return BackgroundTrackPlaying;   // мягкий акцентный фон
     }
     if (role == Qt::UserRole + 1){ // Или enum { IsPlayingRole = Qt::UserRole + 1 };
         return (index.row() == playingRow_);
@@ -75,7 +83,8 @@ QVariant PlaylistModel::data(const QModelIndex &index, int role) const {
 }
 
 // --- Drag & Drop для перемещения строк ---
-Qt::ItemFlags PlaylistModel::flags(const QModelIndex &index) const {
+Qt::ItemFlags PlaylistModel::flags(const QModelIndex &index) const
+{
     if (!index.isValid()){
         return Qt::ItemIsDropEnabled;
     }
@@ -87,35 +96,40 @@ Qt::ItemFlags PlaylistModel::flags(const QModelIndex &index) const {
     return f;
 }
 
-Qt::DropActions PlaylistModel::supportedDropActions() const {
+Qt::DropActions PlaylistModel::supportedDropActions() const
+{
     return Qt::MoveAction;
 }
 
-QStringList PlaylistModel::mimeTypes() const {
-    return { "application/x-playlist-row" };
+QStringList PlaylistModel::mimeTypes() const
+{
+    return {KeyDragDrop};
 }
 
-QMimeData *PlaylistModel::mimeData(const QModelIndexList &indexes) const {
+QMimeData *PlaylistModel::mimeData(const QModelIndexList &indexes) const
+{
     if (indexes.isEmpty()){
         return nullptr;
     }
     int row = indexes.first().row();
     auto *mime = new QMimeData;
-    mime->setData("application/x-playlist-row", QByteArray::number(row));
+    mime->setData(KeyDragDrop, QByteArray::number(row));
     return mime;
 }
 bool PlaylistModel::canDropMimeData(const QMimeData *data, Qt::DropAction,
-                     int, int, const QModelIndex &) const {
-    return data && data->hasFormat("application/x-playlist-row");
+                     int, int, const QModelIndex &) const
+{
+    return data && data->hasFormat(KeyDragDrop);
 }
 
 bool PlaylistModel::dropMimeData(const QMimeData *data, Qt::DropAction,
-                  int row, int, const QModelIndex &parent) {
+                  int row, int, const QModelIndex &parent)
+{
     if (!canDropMimeData(data, Qt::MoveAction, row, 0, parent)){
         return false;
     }
 
-    int from = data->data("application/x-playlist-row").toInt();
+    int from = data->data(KeyDragDrop).toInt();
     // Если бросили на пустое место — в конец
     if (row == -1){
         row = items_.size();
@@ -124,25 +138,28 @@ bool PlaylistModel::dropMimeData(const QMimeData *data, Qt::DropAction,
         return false; // нет перемещения
     }
 
-    beginMoveRows({}, from, from, {}, row > from ? row : row);
-    items_.move(from, row > from ? row - 1 : row);
+    beginMoveRows({}, from, from, {}, (row > from) ? row : row);
+    items_.move(from, (row > from) ? row - 1 : row);
     endMoveRows();
     // Корректируем индекс играющего трека
     if (playingRow_ == from) {
-        playingRow_ = (row > from) ? row - 1 : row;
-    } else if (from < playingRow_ && row > playingRow_) {
+        playingRow_ = (row > from) ? (row - 1) : row;
+    }
+    else if ((from < playingRow_) && (row > playingRow_)) {
         playingRow_--;
-    } else if (from > playingRow_ && row <= playingRow_) {
+    }
+    else if ((from > playingRow_) && (row <= playingRow_)) {
         playingRow_++;
     }
-    if (playingRow_ >= 0 && playingRow_ < items_.size())
-        emit dataChanged(index(playingRow_, 0),
-                         index(playingRow_, ColCount - 1));
+    if ((playingRow_ >= 0) && (playingRow_ < items_.size())){
+        emit dataChanged(index(playingRow_, 0), index(playingRow_, ColCount - 1));
+    }
     return true;
 }
 
 // --- Публичный API ---
-void PlaylistModel::addItem(const PlaylistItem &item) {
+void PlaylistModel::addItem(const PlaylistItem &item)
+{
     auto it = std::find(items_.begin(), items_.end(), item);
     if(it != items_.end()){
         return;
@@ -152,8 +169,9 @@ void PlaylistModel::addItem(const PlaylistItem &item) {
     endInsertRows();
 }
 
-void PlaylistModel::removeRow(int row) {
-    if (row < 0 || row >= items_.size()){
+void PlaylistModel::removeRow(int row)
+{
+    if (row < 0 || (row >= items_.size())){
         return;
     }
     beginRemoveRows({}, row, row);
@@ -166,15 +184,16 @@ void PlaylistModel::removeRow(int row) {
     else if (row < playingRow_) {
         // Если удалили трек выше играющего — сдвигаем индекс
         playingRow_--;
-        emit dataChanged(index(playingRow_, 0),
-                         index(playingRow_, ColCount - 1));
+        emit dataChanged(index(playingRow_, 0), index(playingRow_, ColCount - 1));
     }
 }
-const PlaylistItem &PlaylistModel::itemAt(int row) const {
+const PlaylistItem &PlaylistModel::itemAt(int row) const
+{
     return items_.at(row);
 }
 
-const QList<PlaylistItem> &PlaylistModel::items() const {
+const QList<PlaylistItem> &PlaylistModel::items() const
+{
     return items_;
 }
 

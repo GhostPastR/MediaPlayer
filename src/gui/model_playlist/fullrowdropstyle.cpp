@@ -1,7 +1,10 @@
 #include "fullrowdropstyle.h"
 
+const QColor ColorLine = QColor("#ffffff");
+
 void FullRowDropStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *option,
-                                     QPainter *painter, const QWidget *widget) const {
+                                     QPainter *painter, const QWidget *widget) const
+{
     // Перехватываем только индикатор вставки
     if (element != QStyle::PE_IndicatorItemViewItemDrop) {
         QProxyStyle::drawPrimitive(element, option, painter, widget);
@@ -17,7 +20,7 @@ void FullRowDropStyle::drawPrimitive(PrimitiveElement element, const QStyleOptio
 
     // Рисуем линию на всю ширину viewport
     painter->save();
-    QPen pen(QColor("#ffffff"), 2);
+    QPen pen(ColorLine, 2);
     painter->setPen(pen);
 
     // Определяем, куда именно вставляется строка (верх или низ ячейки)

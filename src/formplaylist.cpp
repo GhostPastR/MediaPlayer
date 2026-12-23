@@ -37,33 +37,27 @@ FormPlayList::~FormPlayList()
 
 void FormPlayList::priorItem()
 {
-    auto row = model_->currentPlayingRow();
-    const auto flag = model_->setCurrentPlayingRow(row - 1);
-    if(flag){
-        if(row == -1){
-            row = 0;
-        }
-        const auto &item = model_->itemAt(row);
-        openFile(item.url.toString());
-        playingRowDelegate_->setPlayingRow(row, ui->tvPlayList);
-        ui->tvPlayList->resizeColumnsToContents();
+    const auto row = model_->currentPlayingRow() - 1;
+    if(model_->setCurrentPlayingRow(row)){
+        ui->tvPlayList->selectRow(row);
+        playItem(row);
     }
 }
 
 bool FormPlayList::nextItem()
 {
-    auto row = model_->currentPlayingRow();
-    const auto flag = model_->setCurrentPlayingRow(row + 1);
+    const auto row = model_->currentPlayingRow() + 1;
+    const auto flag = model_->setCurrentPlayingRow(row);
     if(flag){
-        if(row == -1){
-            row = 0;
-        }
-        const auto &item = model_->itemAt(row);
-        openFile(item.url.toString());
-        playingRowDelegate_->setPlayingRow(row, ui->tvPlayList);
-        ui->tvPlayList->resizeColumnsToContents();
+        ui->tvPlayList->selectRow(row);
+        playItem(row);
     }
     return flag;
+}
+
+void FormPlayList::currentPlayItem()
+{
+    playItem(model_->currentPlayingRow());
 }
 
 bool FormPlayList::eventFilter(QObject *obj, QEvent *ev)
@@ -72,24 +66,12 @@ bool FormPlayList::eventFilter(QObject *obj, QEvent *ev)
         return QWidget::eventFilter(obj, ev);
     }
 
-    auto clearPressed = [this]() {
-        if (pressedRow_ != -1) {
-            pressedRow_ = -1;
-            pressedOnRemove_ = false;
-            removeDelegate_->setPressedRow(-1);
-            ui->tvPlayList->viewport()->update();
-        }
-    };
-
     if (ev->type() == QEvent::MouseButtonPress) {
         auto *me = static_cast<QMouseEvent *>(ev);
         if (me->button() == Qt::LeftButton) {
             QModelIndex idx = ui->tvPlayList->indexAt(me->pos());
             if (idx.isValid() && idx.column() == PlaylistModel::ColRemove) {
-                pressedRow_ = idx.row();
-                pressedOnRemove_ = true;
-                removeDelegate_->setPressedRow(idx.row());
-                ui->tvPlayList->viewport()->update();
+                mousePress(idx);
                 return true;   // съедаем: не начинаем drag, не выделяем
             }
         }
@@ -123,18 +105,7 @@ bool FormPlayList::eventFilter(QObject *obj, QEvent *ev)
             int rowToRemove = pressedRow_;
             clearPressed();
             if (me->button() == Qt::LeftButton && onSameCell) {
-                QMessageBox::StandardButton reply = QMessageBox::question(
-                        this,
-                        gui::TextMessageBoxTitleDelete,
-                        gui::TextMessageBoxText,
-                        QMessageBox::Yes | QMessageBox::No,
-                        QMessageBox::No
-                    );
-                if (reply == QMessageBox::Yes) {
-                    model_->removeRow(rowToRemove);
-                    ui->tvPlayList->resizeColumnsToContents();
-                    emit stopPlayback(model_->rowCount() == 0);
-                }
+                mouseRelease(idx, rowToRemove);
             }
             return true;
         }
@@ -246,10 +217,7 @@ void FormPlayList::init(const std::vector<PlaylistItem> &playList)
             return;
         }
         model_->setCurrentPlayingRow(idx.row());
-        const auto &item = model_->itemAt(idx.row());
-        playingRowDelegate_->setPlayingRow(idx.row(), ui->tvPlayList);
-        openFile(item.url.toString());
-        ui->tvPlayList->resizeColumnsToContents();
+        playItem(idx.row());
     });
 
     connect(ui->tvPlayList, &QTableView::clicked, this, [this](const QModelIndex &idx) {
@@ -284,9 +252,7 @@ void FormPlayList::addPlayList(const QStringList &playList)
     }
     if(flag && !model_->items().empty()){
         model_->setCurrentPlayingRow(0);
-        const auto &item = model_->itemAt(0);
-        playingRowDelegate_->setPlayingRow(0, ui->tvPlayList);
-        openFile(item.url.toString());
+        playItem(0);
     }
     ui->tvPlayList->resizeColumnsToContents();
 }
@@ -310,4 +276,64 @@ void FormPlayList::addFolder()
         fullPaths << directory.absoluteFilePath(f);
     }
     addPlayList(fullPaths);
+}
+
+void FormPlayList::playItem(int row)
+{
+    if((row > -1) && (row < model_->rowCount())){
+        const auto &item = model_->itemAt(row);
+        openFile(item.url.toString());
+        playingRowDelegate_->setPlayingRow(row, ui->tvPlayList);
+        ui->tvPlayList->resizeColumnsToContents();
+    }
+}
+
+void FormPlayList::clearPressed()
+{
+    if (pressedRow_ != -1) {
+        pressedRow_ = -1;
+        pressedOnRemove_ = false;
+        removeDelegate_->setPressedRow(-1);
+        ui->tvPlayList->viewport()->update();
+    }
+}
+
+void FormPlayList::mousePress(QModelIndex modelIndex)
+{
+    pressedRow_ = modelIndex.row();
+    pressedOnRemove_ = true;
+    removeDelegate_->setPressedRow(modelIndex.row());
+    ui->tvPlayList->viewport()->update();
+}
+
+void FormPlayList::mouseRelease(QModelIndex modelIndex, int rowToRemove)
+{
+    if(modelIndex.row() == model_->currentPlayingRow()){
+        QMessageBox::StandardButton reply = QMessageBox::question(
+                    this,
+                    gui::TextMessageBoxTitleDelete,
+                    gui::TextMessageBoxText,
+                    QMessageBox::Yes | QMessageBox::No,
+                    QMessageBox::No
+                    );
+        if(reply == QMessageBox::Yes){
+            auto row = model_->currentPlayingRow();
+            model_->removeRow(row);
+            ui->tvPlayList->resizeColumnsToContents();
+            if(model_->rowCount() == 0){
+                emit stopPlayback();
+            }
+            else{
+                if(row == model_->rowCount()){
+                    --row;
+                }
+                model_->setCurrentPlayingRow(row);
+                playItem(row);
+            }
+        }
+    }
+    else{
+        model_->removeRow(rowToRemove);
+        ui->tvPlayList->resizeColumnsToContents();
+    }
 }

@@ -60,6 +60,7 @@ private:
     std::shared_ptr<Barrier> barrier_;
 
     int detectMediaType_{2};
+    float volumeAudio_{};
 
     void decoder();
     void soundAmplification(Frame &fltFrame);

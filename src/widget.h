@@ -87,5 +87,6 @@ private:
     void showHotkeysHelp();
     void showHelp();
     void resetTimer();
+    void setAudioVolume(int volume);
 };
 #endif // WIDGET_H
