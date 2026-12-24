@@ -18,5 +18,7 @@
         <file>images/add_playlist.svg</file>
         <file>images/clear_playlist.svg</file>
         <file>images/folder.svg</file>
+        <file>images/collapse.svg</file>
+        <file>images/expand.svg</file>
     </qresource>
 </RCC>

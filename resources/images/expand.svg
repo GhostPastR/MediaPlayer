@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <defs>
+    <linearGradient id="gradExpand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4FACFE"/>
+      <stop offset="100%" stop-color="#00F2FE"/>
+    </linearGradient>
+	<linearGradient id="gradExpand2" x1="1" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#4FACFE"/>
+      <stop offset="100%" stop-color="#00F2FE"/>
+    </linearGradient>
+  </defs>
+  <!-- Стрелка влево-вверх -->
+  <rect x="14" y="14" width="30" height="8" rx="4" fill="url(#gradExpand)"/>
+  <rect x="14" y="14" width="8" height="30" rx="4" fill="url(#gradExpand)"/>
+  <line x1="20" y1="20" x2="44" y2="44" stroke="url(#gradExpand)" stroke-width="8" stroke-linecap="round"/>
+  <!-- Стрелка вправо-вниз -->
+  <rect x="56" y="78" width="30" height="8" rx="4" fill="url(#gradExpand2)"/>
+  <rect x="78" y="56" width="8" height="30" rx="4" fill="url(#gradExpand2)"/>
+  <line x1="80" y1="80" x2="56" y2="56" stroke="url(#gradExpand2)" stroke-width="8" stroke-linecap="round"/>
+</svg>

@@ -13,12 +13,13 @@
 #include <QMessageBox>
 #include <QKeyEvent>
 
-#include "gui/videoglwidget.h"
-#include "gui/helpwidget.h"
-#include "gui/resourceloader.h"
 #include "formplaylist.h"
 #include "system/system_function.h"
 #include "controller/voicecontroller.h"
+#include "gui/videoglwidget.h"
+#include "gui/helpwidget.h"
+#include "gui/resourceloader.h"
+#include "gui/animationpanel.h"
 
 #include <QDebug>
 
@@ -43,6 +44,7 @@ const QString NamePlaylistButton = "playlistButton";
 const QString NameSoundButton = "soundButton";
 const QString NameSettingsButton = "settingsButton";
 const QString NameSliderTime = "sliderTime";
+const QString NameFullScreenButton = "fullScreenButton";
 
 QString timeConvert(int seconds){
     return QString("%1:%2.%3")
@@ -96,6 +98,7 @@ void Widget::init(const QStringList &listFile)
     splitter->addWidget(formPlayList_);
     splitter->setSizes(SizeSplitter);
     layout_ = new QHBoxLayout(ui->wVideo);
+    layout_->setContentsMargins(0, 0, 0, 0);
     layout_->addWidget(splitter);
 
     formPlayList_->hide();
@@ -178,9 +181,32 @@ void Widget::init(const QStringList &listFile)
         if (checked) {
             ui->pbListFile->setIcon(QIcon(gui::IconNameClosePlaylist));
             formPlayList_->show();
-        } else {
+        }
+        else {
             ui->pbListFile->setIcon(QIcon(gui::IconNameOpenPlaylist));
             formPlayList_->hide();
+        }
+    });
+
+    ui->pbFullScreen->setObjectName(NameFullScreenButton);
+    ui->pbFullScreen->setIcon(QIcon(gui::IconNameExpand));
+    ui->pbFullScreen->setIconSize(SizeControlButton);
+    ui->pbFullScreen->setCheckable(true);
+    connect(ui->pbFullScreen, &QPushButton::toggled, this, [this](bool checked) {
+        if (checked) {
+            isMaximized_ = windowState() & Qt::WindowMaximized;
+            ui->pbFullScreen->setIcon(QIcon(gui::IconNameCollapse));
+            animationPanel_->enterFullScreen();
+        }
+        else {
+            animationPanel_->exitFullScreen();
+            ui->pbFullScreen->setIcon(QIcon(gui::IconNameExpand));
+            if (isMaximized_) {
+                showMaximized();
+            }
+            else {
+                showNormal();
+            }
         }
     });
 
@@ -210,6 +236,9 @@ void Widget::init(const QStringList &listFile)
     ui->settingsButton->setPopupMode(QToolButton::InstantPopup);
 
     initMenu();
+
+    animationPanel_ = std::make_unique<AnimationPanel>(ui->wControl, this);
+    animationPanel_->init();
 }
 
 void Widget::start()
@@ -272,6 +301,10 @@ void Widget::start()
 
 bool Widget::eventFilter(QObject *watched, QEvent *event)
 {
+    if (event->type() == QEvent::MouseMove) {
+        animationPanel_->handlerEventFilter();
+    }
+
     if (event->type() == QEvent::KeyPress) {
         auto *keyEvent = static_cast<QKeyEvent*>(event);
         if(watched != qApp->focusWidget()){
@@ -347,6 +380,12 @@ bool Widget::eventFilter(QObject *watched, QEvent *event)
         return true;
     }
     return QWidget::eventFilter(watched, event);
+}
+
+void Widget::resizeEvent(QResizeEvent *e)
+{
+    QWidget::resizeEvent(e);
+    animationPanel_->handlerResizeEvent();
 }
 
 void Widget::on_pbOpenFile_clicked()
@@ -644,7 +683,12 @@ void Widget::handleCommand(const CommandParser::Result &command)
     }
     else if (command.cmd == Command::MinimizeWindow) {
         qDebug() << "Command::MinimizeWindow";
-        showMinimized();
+        if(windowState() & Qt::WindowFullScreen){
+            ui->pbFullScreen->setChecked(false);
+        }
+        else{
+            showMinimized();
+        }
     }
     else if (command.cmd == Command::RestoreWindow) {
         qDebug() << "Command::RestoreWindow";

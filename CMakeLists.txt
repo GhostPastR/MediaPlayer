@@ -57,8 +57,6 @@ add_executable(MediaPlayer
     src/gui/model_playlist/fullrowdropstyle.h
     src/gui/model_playlist/playingrowdelegate.cpp
     src/gui/model_playlist/playingrowdelegate.h
-    src/gui/resourceloader.cpp
-    src/gui/resourceloader.h
 
     src/gui/glclass/gl_struct.h
     src/gui/glclass/glart.cpp
@@ -74,6 +72,10 @@ add_executable(MediaPlayer
     src/gui/videoglwidget.h
     src/gui/helpwidget.cpp
     src/gui/helpwidget.h
+    src/gui/animationpanel.cpp
+    src/gui/animationpanel.h
+    src/gui/resourceloader.cpp
+    src/gui/resourceloader.h
 
     src/controller/patternspeed.cpp
     src/controller/patternspeed.h

@@ -41,6 +41,7 @@ QPushButton#seekBackButton,
 QPushButton#seekForwardButton,
 QPushButton#openFileButton,
 QPushButton#playlistButton,
+QPushButton#fullScreenButton,
 QPushButton#soundButton{
     background-color: #2a2a2a;
     border: 1px solid #3a3a3a;
@@ -59,6 +60,7 @@ QPushButton#seekBackButton:hover,
 QPushButton#seekForwardButton:hover,
 QPushButton#openFileButton:hover,
 QPushButton#playlistButton:hover,
+QPushButton#fullScreenButton:hover,
 QPushButton#soundButton:hover {
     background-color: #3a3a3a;      /* светлее при наведении */
     border-color: #4a4a4a;
@@ -71,6 +73,7 @@ QPushButton#seekBackButton:pressed,
 QPushButton#seekForwardButton:pressed,
 QPushButton#openFileButton:pressed,
 QPushButton#playlistButton:pressed,
+QPushButton#fullScreenButton:pressed,
 QPushButton#soundButton:pressed {
     background-color: #2196F3;      /* акцент при нажатии */
     border-color: #2196F3;
@@ -144,12 +147,6 @@ QSlider::handle:horizontal {
 
 QSlider::handle:horizontal:hover {
     background: #ffffff;
-}
-
-/* Опционально: активное состояние кнопки плейлиста (когда панель открыта) */
-QPushButton#playlistButton:checked {
-    background-color: #2196F3;
-    border-color: #2196F3;
 }
 
 QToolButton#settingsButton {

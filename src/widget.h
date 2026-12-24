@@ -19,6 +19,7 @@ class QHBoxLayout;
 class VoiceController;
 class QMenu;
 class QLabel;
+class AnimationPanel;
 class ResourceLoader;
 
 using TimerPtr = std::unique_ptr<QTimer>;
@@ -39,6 +40,7 @@ signals:
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
+    void resizeEvent(QResizeEvent *e) override;
 
 private slots:
     void on_pbOpenFile_clicked();
@@ -60,6 +62,7 @@ private:
     double speedVideo_ = 1;
     int volumeAudio_{};
     QString file_;
+    bool isMaximized_{};
 
     QThreadPtr<QThread> decodeThread_;
     DecoderWorkerPtr decoder_{};
@@ -78,6 +81,8 @@ private:
 
     CommandParser parser_;
     QLabel *valueTime_{};
+
+    std::unique_ptr<AnimationPanel> animationPanel_;
 
     void initMenu();
     void openVideo();

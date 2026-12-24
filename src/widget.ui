@@ -33,7 +33,7 @@
     <widget class="QWidget" name="wVideo" native="true"/>
    </item>
    <item>
-    <widget class="QWidget" name="widget" native="true">
+    <widget class="QWidget" name="wControl" native="true">
      <layout class="QVBoxLayout" name="verticalLayout">
       <property name="spacing">
        <number>0</number>
@@ -180,6 +180,13 @@
         </item>
         <item>
          <widget class="QPushButton" name="pbListFile">
+          <property name="text">
+           <string/>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="pbFullScreen">
           <property name="text">
            <string/>
           </property>

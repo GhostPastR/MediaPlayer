@@ -71,6 +71,9 @@ const QString IconNameFolder = QStringLiteral(":/images/folder.svg");
 const QString IconNameAddPlaylist = QStringLiteral(":/images/add_playlist.svg");
 const QString IconNameClearPlaylist = QStringLiteral(":/images/clear_playlist.svg");
 const QString IconNameSoundOn = QStringLiteral(":/images/sound_on.svg");
+const QString IconNameExpand = QStringLiteral(":/images/expand.svg");
+const QString IconNameCollapse = QStringLiteral(":/images/collapse.svg");
+
 
 const QString PathModel = QStringLiteral("resources/models/vosk-model-small-ru");
 
