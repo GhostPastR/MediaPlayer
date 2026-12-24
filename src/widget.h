@@ -19,6 +19,7 @@ class QHBoxLayout;
 class VoiceController;
 class QMenu;
 class QLabel;
+class ResourceLoader;
 
 using TimerPtr = std::unique_ptr<QTimer>;
 
@@ -59,17 +60,18 @@ private:
     double speedVideo_ = 1;
     int volumeAudio_{};
     QString file_;
-    bool isVoiceControl_{};
 
-    QThreadPtr decodeThread_;
+    QThreadPtr<QThread> decodeThread_;
     DecoderWorkerPtr decoder_{};
     TimerPtr timer_{};
 
     VideoGLWidget *videoWidget_{};
     QPointer<FormPlayList> formPlayList_;
 
+    std::shared_ptr<VoiceController> voiceController_;
+    QThreadPtr<ResourceLoader> loadVoice_;
+
     QHBoxLayout *layout_{};
-    std::unique_ptr<VoiceController> voiceController_;
     QMenu *speedMenu_{};
     QAction* audioCommands_{};
     QAction* sideRatio_{};

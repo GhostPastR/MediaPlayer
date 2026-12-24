@@ -206,10 +206,9 @@ std::string CommandParser::replaceWordNumbers(const std::string& text) const {
     for (const auto& [word, digit] : wordNumbers_){
         keys.push_back(word);
     }
-    std::sort(keys.begin(), keys.end(),
-              [](const std::string& a, const std::string& b) {
-                  return a.size() > b.size();
-              });
+    std::sort(keys.begin(), keys.end(),[](const std::string& a, const std::string& b) {
+        return a.size() > b.size();
+    });
 
     std::string result = text;
     for (const std::string& word : keys) {

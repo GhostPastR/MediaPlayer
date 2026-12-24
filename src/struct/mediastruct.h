@@ -158,8 +158,9 @@ using AVFormatContextPtr = std::shared_ptr<AVFormatContext>;
 
 
 
+template<typename Thread>
 struct QThreadDeleter {
-    void operator()(QThread* thread) const noexcept {
+    void operator()(Thread* thread) const noexcept {
         if (thread) {
             if (thread->isRunning()) {
                 thread->quit();
@@ -170,6 +171,7 @@ struct QThreadDeleter {
     }
 };
 
-using QThreadPtr = std::unique_ptr<QThread, QThreadDeleter>;
+template<typename Thread>
+using QThreadPtr = std::unique_ptr<Thread, QThreadDeleter<Thread>>;
 
 #endif // MEDIASTRUCT_H

@@ -25,13 +25,17 @@ void PatternTime::build()
     if (!verbs_.empty()) {
         std::string verbsPattern;
         for (const auto& v : verbs_) {
-            if (!verbsPattern.empty()) verbsPattern += "|";
+            if (!verbsPattern.empty()){
+                verbsPattern += "|";
+            }
             verbsPattern += v;
         }
 
         std::string extraPattern;
         for (const auto& e : extraWords_) {
-            if (!extraPattern.empty()) extraPattern += "|";
+            if (!extraPattern.empty()){
+                extraPattern += "|";
+            }
             extraPattern += e;
         }
 

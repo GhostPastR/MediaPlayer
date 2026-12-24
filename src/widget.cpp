@@ -15,6 +15,7 @@
 
 #include "gui/videoglwidget.h"
 #include "gui/helpwidget.h"
+#include "gui/resourceloader.h"
 #include "formplaylist.h"
 #include "system/system_function.h"
 #include "controller/voicecontroller.h"
@@ -219,7 +220,7 @@ void Widget::start()
         return;
     }
 
-    decodeThread_ = QThreadPtr(new QThread());
+    decodeThread_ = QThreadPtr<QThread>(new QThread());
     decoder_ = DecoderWorkerPtr(new DecoderWorker());
 
     auto info = decoder_->open(file_);
@@ -473,20 +474,25 @@ void Widget::initMenu()
         audioCommands_ = menu->addAction(gui::TextTurnOnOffAudioCommands);
         audioCommands_->setCheckable(true);
         audioCommands_->setChecked(false);
-        connect(audioCommands_, &QAction::toggled, this, [this](bool checked) {
-            qDebug() << "audioCommands_" << checked;
-            isVoiceControl_ = checked;
-            if(isVoiceControl_){
-                voiceController_.reset(new VoiceController(gui::PathModel));
-                voiceController_->setCommand([this](const QString& text) {
-                    qDebug() << text;
-                    auto res = parser_.parseWithParam(text.toStdString());
-                    handleCommand(res);
+        connect(audioCommands_, &QAction::triggered, this, [this](bool checked) {
+            if(checked){
+                loadVoice_.reset(new ResourceLoader());
+                connect(loadVoice_.get(), ResourceLoader::finishedLoading, this,
+                        [this](VoiceController *vc){
+                    voiceController_.reset(vc);
+                    voiceController_->setCommand([this](const QString& text) {
+                        auto res = parser_.parseWithParam(text.toStdString());
+                        handleCommand(res);
+                    });
+                    voiceController_->start();
+                    audioCommands_->setChecked(true);
                 });
-                voiceController_->start();
+                loadVoice_->start();
             }
             else{
                 voiceController_.reset();
+                loadVoice_.reset();
+                audioCommands_->setChecked(false);
             }
         });
     }
@@ -659,7 +665,7 @@ void Widget::handleCommand(const CommandParser::Result &command)
     }
     else if (command.cmd == Command::DisableVoiceControl) {
         qDebug() << "Command::DisableVoiceControl";
-        audioCommands_->setChecked(false);
+        emit audioCommands_->triggered(false);
     }
     else if (command.cmd == Command::KeepAspectRatio) {
         qDebug() << "Command::KeepAspectRatio";

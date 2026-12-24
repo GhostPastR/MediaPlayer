@@ -57,6 +57,8 @@ add_executable(MediaPlayer
     src/gui/model_playlist/fullrowdropstyle.h
     src/gui/model_playlist/playingrowdelegate.cpp
     src/gui/model_playlist/playingrowdelegate.h
+    src/gui/resourceloader.cpp
+    src/gui/resourceloader.h
 
     src/gui/glclass/gl_struct.h
     src/gui/glclass/glart.cpp

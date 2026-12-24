@@ -73,11 +73,8 @@ void VoiceController::onAudioReady()
     int result = vosk_recognizer_accept_waveform(recognizer_,
                                                  data.constData(), data.size());
 
-    if (result == 1) {
-        QString text = QString::fromUtf8(vosk_recognizer_result(recognizer_));
-        if(func_){
-            func_(text);
-        }
+    if ((result == 1) && func_) {
+        func_(QString::fromUtf8(vosk_recognizer_result(recognizer_)));
     }
 //    else {
 //        QString partial = QString::fromUtf8(vosk_recognizer_partial_result(recognizer_));
