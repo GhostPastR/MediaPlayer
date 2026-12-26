@@ -5,6 +5,8 @@
 #include <QVBoxLayout>
 #include <QCursor>
 
+#include "system/system_function.h"
+
 constexpr int Duration = 250;
 constexpr int Interval = 200;
 constexpr int ZoneHeight = 60;
@@ -74,6 +76,8 @@ void AnimationPanel::enterFullScreen()
     wControl_->raise();
     wControl_->hide();
     controlVisible_ = false;
+
+    sys::hasBorderInFullScreen(parent_);
 
     parent_->showFullScreen();
 

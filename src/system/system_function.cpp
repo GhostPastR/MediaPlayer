@@ -1,9 +1,11 @@
 #include "system_function.h"
 
 #include <QtGlobal>
+#include <QWidget>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
+#include <QtPlatformHeaders/QWindowsWindowFunctions>
 #endif
 
 
@@ -27,6 +29,17 @@ void loadLibraryDebug()
 {
 #ifdef Q_OS_WIN
     LoadLibraryA("exchndl.dll");
+#endif
+}
+
+void hasBorderInFullScreen(QWidget *widget)
+{
+#ifdef Q_OS_WIN
+    if (widget->windowHandle()) {
+        QWindowsWindowFunctions::setHasBorderInFullScreen(widget->windowHandle(), true);
+    }
+#else
+    Q_UNUSED(widget);
 #endif
 }
 
